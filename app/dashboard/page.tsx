@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
-import { MemberDashboard } from '@/components/dashboard/member-dashboard';
+import { DashboardClient } from '@/components/dashboard/dashboard-client';
 import { Footer } from '@/components/sections/footer';
-import { sampleDashboard } from '@/lib/member-dashboard/sample';
 
 export const metadata: Metadata = {
   // Bare title: the root layout supplies the ' — Playmakers' template.
@@ -12,13 +11,13 @@ export const metadata: Metadata = {
 };
 
 /**
- * Member dashboard. For now it renders a made-up sample member so the design
- * can be reviewed; sign-in and the member's live data come next.
+ * Member dashboard. Members sign in first (Supabase, same project as Atlas).
+ * Signed in, it loads the member's own season from the backend (Notion data).
  */
 export default function DashboardPage() {
   return (
     <>
-      <MemberDashboard data={sampleDashboard} preview />
+      <DashboardClient />
       <Footer />
     </>
   );
