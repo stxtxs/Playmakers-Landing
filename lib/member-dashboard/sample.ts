@@ -44,7 +44,7 @@ export const sampleDashboard: MemberDashboard = {
     ],
   },
   upcoming: [
-    { id: 'u1', title: 'Example Innovation Exchange', kind: 'in_person', date: '2026-12-11T21:30:00.000Z' },
+    { id: 'u1', title: 'Example Innovation Exchange', kind: 'in_person', date: '2026-12-11T21:30:00.000Z', url: null },
   ],
   connections: {
     total: 4,

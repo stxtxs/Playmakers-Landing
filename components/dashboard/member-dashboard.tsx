@@ -18,6 +18,8 @@ export function MemberDashboard({ data, preview = false }: { data: Data; preview
   const links = coreGroupLinks(member.coreGroup?.name);
   const state = STATE_COPY[involvement.state];
   const nextInPerson = upcoming.find((u) => u.kind === 'in_person') ?? null;
+  const nextSession = upcoming.find((u) => u.kind === 'core_group') ?? null;
+  const nextMasterclass = upcoming.find((u) => u.kind === 'masterclass') ?? null;
   const season = member.season;
 
   return (
@@ -123,7 +125,11 @@ export function MemberDashboard({ data, preview = false }: { data: Data; preview
                   ? `${masterclasses.held - masterclasses.attended} to catch up on`
                   : 'All caught up'
               }
-              action={{ label: 'Upcoming Masterclasses', href: EVENTS_URL }}
+              action={
+                nextMasterclass
+                  ? { label: `RSVP · ${dayMonth(nextMasterclass.date)}`, href: nextMasterclass.url ?? EVENTS_URL }
+                  : { label: 'Upcoming Masterclasses', href: EVENTS_URL }
+              }
             />
             <StatCard
               title="In-person events"
@@ -135,7 +141,7 @@ export function MemberDashboard({ data, preview = false }: { data: Data; preview
               }
               action={{
                 label: nextInPerson ? `RSVP · ${dayMonth(nextInPerson.date)}` : 'See upcoming events',
-                href: EVENTS_URL,
+                href: nextInPerson?.url ?? EVENTS_URL,
               }}
             />
             <StatCard
@@ -168,11 +174,13 @@ export function MemberDashboard({ data, preview = false }: { data: Data; preview
               ))}
               <li>
                 <a
-                  href={links.sessions}
+                  href={nextSession?.url ?? links.sessions}
                   className="flex h-full min-h-[88px] flex-col justify-between rounded-xl border-2 border-pm-forest bg-white p-3 transition-colors hover:bg-pm-forest/5"
                 >
-                  <span className="font-label text-xs font-semibold text-pm-forest">Next</span>
-                  <span className="font-label text-sm font-semibold">See schedule</span>
+                  <span className="font-label text-xs font-semibold text-pm-forest">
+                    Next{nextSession ? ` · ${dayMonth(nextSession.date)}` : ''}
+                  </span>
+                  <span className="font-label text-sm font-semibold">{nextSession ? 'RSVP' : 'See schedule'}</span>
                 </a>
               </li>
             </ul>
@@ -213,7 +221,7 @@ export function MemberDashboard({ data, preview = false }: { data: Data; preview
                   <p className="font-label text-xs font-semibold text-pm-forest">Coming up · {dayMonth(nextInPerson.date)}</p>
                   <p className="mt-1 font-sans text-sm font-semibold">{nextInPerson.title}</p>
                   <a
-                    href={EVENTS_URL}
+                    href={nextInPerson.url ?? EVENTS_URL}
                     className="mt-3 inline-block rounded-lg bg-pm-forest px-4 py-2 font-label text-sm font-semibold text-white hover:bg-pm-forest/90"
                   >
                     RSVP

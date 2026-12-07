@@ -26,6 +26,8 @@ export interface UpcomingItem {
   title: string;
   kind: EventKind;
   date: string | null;
+  /** The event page in Circle, where the member RSVPs. Null when not known. */
+  url: string | null;
 }
 
 export interface ConnectionItem {
