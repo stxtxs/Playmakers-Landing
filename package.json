@@ -15,6 +15,8 @@
     "design:vectors": "node --env-file=.env.local scripts/fig-pull.mjs --vectors"
   },
   "dependencies": {
+    "@supabase/ssr": "^0.10.3",
+    "@supabase/supabase-js": "^2.120.0",
     "clsx": "^2.1.1",
     "next": "16.3.4",
     "posthog-js": "^1.449.2",
