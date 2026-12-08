@@ -13,7 +13,7 @@ import { EVENTS_URL, INTRO_REQUEST_URL, coreGroupLinks } from '@/lib/member-dash
  * Read-only for now: actions link out to Circle (RSVP, sessions, recordings)
  * or email (introductions) until the in-dashboard versions ship.
  */
-export function MemberDashboard({ data, preview = false }: { data: Data; preview?: boolean }) {
+export function MemberDashboard({ data, preview = false, onSignOut }: { data: Data; preview?: boolean; onSignOut?: () => void }) {
   const { member, involvement, coreGroup, masterclasses, inPerson, upcoming, connections } = data;
   const links = coreGroupLinks(member.coreGroup?.name);
   const state = STATE_COPY[involvement.state];
@@ -26,6 +26,13 @@ export function MemberDashboard({ data, preview = false }: { data: Data; preview
     <main className="bg-band text-pm-indigo">
       <header className="bg-pm-indigo pt-[max(120px,calc(190*var(--k)))] text-white">
         <div className="container-page">
+          {onSignOut && (
+            <div className="mb-4 flex justify-end">
+              <button type="button" onClick={onSignOut} className="rounded-full border border-white/25 px-5 py-2.5 font-label text-sm font-semibold text-white hover:bg-white/10">
+                Sign out
+              </button>
+            </div>
+          )}
           {preview && (
             <p className="mb-6 inline-block rounded-full border border-pm-coral/50 px-3 py-1 font-label text-xs tracking-[0.08em] text-pm-coral uppercase">
               Design preview · sample data
@@ -40,6 +47,16 @@ export function MemberDashboard({ data, preview = false }: { data: Data; preview
               <h1 className="mt-3 font-display text-[44px] leading-none uppercase md:text-[64px]">
                 Welcome back{member.firstName ? `, ${member.firstName}` : ''}
               </h1>
+              {member.coreGroup && (
+                <p className="mt-4 inline-flex flex-wrap items-center gap-x-2 rounded-full bg-white/10 px-4 py-1.5 font-label text-sm text-white">
+                  You&apos;re in <strong className="text-pm-coral">{member.coreGroup.name}</strong>
+                  {member.coreGroup.coach && (
+                    <>
+                      with Coach <strong className="text-pm-coral">{member.coreGroup.coach}</strong>
+                    </>
+                  )}
+                </p>
+              )}
               <p className="mt-3 font-sans text-base text-white/70">
                 Here&apos;s how your membership season is going, and what&apos;s still ahead.
               </p>

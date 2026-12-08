@@ -5,12 +5,38 @@ import type { Session } from '@supabase/supabase-js';
 import { getSupabase } from '@/lib/supabase/client';
 import { fetchMyDashboard } from '@/lib/member-dashboard/api';
 import type { MemberDashboardPayload } from '@/lib/member-dashboard/types';
+import { NotAdminError, fetchRenewals } from '@/lib/renewals/api';
+import type { PlaymakersRenewalsResponse } from '@/lib/renewals/types';
+import { RenewalsView } from '@/components/renewals/renewals-view';
 import { AuthGate } from './auth-gate';
 import { MemberDashboard } from './member-dashboard';
 
 const CONTACT_EMAIL = 'playmakers@sportstechx.com';
 
-type LoadState = { kind: 'loading' } | { kind: 'loaded'; payload: MemberDashboardPayload } | { kind: 'failed'; message: string };
+type LoadState =
+  | { kind: 'loading' }
+  | { kind: 'renewals'; data: PlaymakersRenewalsResponse }
+  | { kind: 'loaded'; payload: MemberDashboardPayload; previewOf: string | null }
+  | { kind: 'failed'; message: string };
+
+/**
+ * Who sees what after sign-in:
+ * - Admins land on the member renewals view. The server decides who is an
+ *   admin: it only answers GET /api/admin/playmakers/renewals for admins.
+ * - Everyone else (a 403 there) gets their own member dashboard.
+ * - /dashboard?as=<email> is an admin opening one member's dashboard from the
+ *   renewals table; the server refuses `as` from anyone but an admin.
+ */
+async function load(token: string, as: string | null): Promise<LoadState> {
+  if (!as) {
+    try {
+      return { kind: 'renewals', data: await fetchRenewals(token) };
+    } catch (err) {
+      if (!(err instanceof NotAdminError)) throw err;
+    }
+  }
+  return { kind: 'loaded', payload: await fetchMyDashboard(token, as), previewOf: as };
+}
 
 export function DashboardClient() {
   return <AuthGate>{(session) => <SignedIn session={session} />}</AuthGate>;
@@ -28,8 +54,8 @@ function SignedIn({ session }: { session: Session }) {
   useEffect(() => {
     let live = true;
     const as = new URLSearchParams(window.location.search).get('as');
-    fetchMyDashboard(token, as)
-      .then((payload) => { if (live) setState({ kind: 'loaded', payload }); })
+    load(token, as)
+      .then((next) => { if (live) setState(next); })
       .catch((err: unknown) => {
         if (live) setState({ kind: 'failed', message: err instanceof Error ? err.message : 'We could not load your dashboard.' });
       });
@@ -48,11 +74,27 @@ function SignedIn({ session }: { session: Session }) {
     return <Notice title="Something went wrong" body={state.message} action={<PrimaryButton onClick={retry}>Try again</PrimaryButton>} />;
   }
 
-  const { payload } = state;
+  if (state.kind === 'renewals') {
+    return (
+      <>
+        <RenewalsView
+          initial={state.data}
+          reload={(refresh) => fetchRenewals(token, refresh)}
+          memberHref={(email) => `/dashboard?as=${encodeURIComponent(email)}`}
+          badge="Admin only"
+          onSignOut={signOut}
+        />
+        <SignOutBar email={session.user.email} />
+      </>
+    );
+  }
+
+  const { payload, previewOf } = state;
   if (payload.status === 'ok' && payload.dashboard) {
     return (
       <>
-        <MemberDashboard data={payload.dashboard} />
+        {previewOf && <PreviewBar email={previewOf} />}
+        <MemberDashboard data={payload.dashboard} onSignOut={signOut} />
         <SignOutBar email={session.user.email} />
       </>
     );
@@ -93,6 +135,22 @@ function PrimaryButton({ onClick, children }: { onClick: () => void; children: R
     <button type="button" onClick={onClick} className="rounded-full bg-pm-coral px-6 py-3.5 font-label text-sm font-semibold text-pm-indigo transition-opacity hover:opacity-90">
       {children}
     </button>
+  );
+}
+
+/** Shown above a member's dashboard when an admin opened it from renewals. */
+function PreviewBar({ email }: { email: string }) {
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-40 bg-pm-coral font-label text-sm text-pm-indigo">
+      <div className="container-page flex flex-wrap items-center justify-between gap-2 py-2.5">
+        <span>
+          Admin view · you are seeing <strong>{email}</strong>&apos;s dashboard exactly as they see it
+        </span>
+        <a href="/dashboard" className="font-semibold underline underline-offset-4">
+          Back to renewals
+        </a>
+      </div>
+    </div>
   );
 }
 
