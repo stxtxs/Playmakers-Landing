@@ -23,6 +23,12 @@
   --rule: #b6b6b6;
   --rule-2: #bababa;
 
+  /* Playmakers brand palette (STX Brand Guidelines v1.9). The member dashboard
+   * is built on these; the landing page above predates them and keeps its own. */
+  --pm-coral: #f3b2af;
+  --pm-indigo: #1b1a37;
+  --pm-forest: #274140;
+
   /* The docked nav's glass. Translucent on purpose — a solid fill would give
    * the backdrop blur nothing to work against. Page navy at the alpha ramp the
    * sibling site uses, so the band reads the same over navy, cream and white. */
@@ -225,6 +231,9 @@
   --color-stone: var(--stone);
   --color-line: var(--line);
   --color-rule-2: var(--rule-2);
+  --color-pm-coral: var(--pm-coral);
+  --color-pm-indigo: var(--pm-indigo);
+  --color-pm-forest: var(--pm-forest);
 
   --font-display: var(--font-teko), "Teko", Impact, sans-serif;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, "Segoe UI", Helvetica, Arial, sans-serif;
