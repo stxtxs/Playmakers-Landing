@@ -9,7 +9,7 @@ export const sampleDashboard: MemberDashboard = {
     firstName: 'Alex',
     founder: 'Alex Morgan',
     startup: 'Example Sports Ltd',
-    coreGroup: { id: 'core-1', name: 'Core 1' },
+    coreGroup: { id: 'core-1', name: 'Core 1', coach: 'Alex Morgan' },
     season: { number: 1, start: '2026-02-01', end: '2027-02-01', month: 11, months: 12 },
   },
   involvement: { state: 'involved' },

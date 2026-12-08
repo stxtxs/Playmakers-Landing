@@ -45,7 +45,8 @@ export interface MemberDashboard {
     firstName: string | null;
     founder: string | null;
     startup: string;
-    coreGroup: { id: string; name: string } | null;
+    /** The member's Core Group, with its coach (Notion "Facilitator") when set. */
+    coreGroup: { id: string; name: string; coach: string | null } | null;
     season: {
       number: number;
       start: string | null;
