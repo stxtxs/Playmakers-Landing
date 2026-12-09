@@ -105,20 +105,19 @@ export function MembersTable({
   return (
     <>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[1080px] font-sans text-sm">
+        <table className="w-full min-w-[980px] font-sans text-sm">
           <thead className="border-b border-pm-indigo/10 font-label text-xs tracking-[0.08em] text-pm-indigo/55 uppercase">
             <tr>
               {th('Member', 'startup')}
               {plain('Email')}
               <th scope="col" className="px-4 py-3 text-left">
                 <button type="button" onClick={() => setSort('risk')} className="inline-flex items-center gap-1 hover:text-pm-indigo">
-                  Health {sort === 'risk' && <span className="text-[10px]">▲</span>}
+                  Renewal health {sort === 'risk' && <span className="text-[10px]">▲</span>}
                 </button>
               </th>
-              {th('Score', 'score')}
+              {th('Engagement score', 'score')}
               {th('Core attendance', 'core')}
               {th('Intros', 'intros')}
-              {plain('Feature')}
               {th('Renewal', 'renewal')}
               {plain('Auto-renew')}
             </tr>
@@ -175,7 +174,6 @@ export function MembersTable({
                     {m.introTarget !== null && <span className="text-pm-indigo/50"> / {m.introTarget}</span>}
                     {(m.openIntros ?? 0) > 0 && <div className="text-xs text-pm-indigo/55">{m.openIntros} open</div>}
                   </td>
-                  <td className="px-4 py-3 text-xs">{m.currentYearFeature ?? '—'}</td>
                   <td className="px-4 py-3">
                     <RenewalWhen iso={m.renewalDate} />
                   </td>
