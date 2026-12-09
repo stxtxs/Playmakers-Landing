@@ -7,11 +7,14 @@
  * what drives the score. Read-only; Notion is the source of truth.
  */
 import { useMemo, useState } from 'react';
-import { HEALTH_META, daysUntil, fmtDate, kpis, pointsMix, renewalRunway, scoreHistogram } from '@/lib/renewals/model';
+import { HEALTH_META, daysUntil, fmtDate, kpis, renewalRunway, scoreHistogram } from '@/lib/renewals/model';
 import type { PlaymakersMember, PlaymakersRenewalsResponse, RenewalHealth } from '@/lib/renewals/types';
-import { HealthStrip, PointsMix, RunwayChart, ScoreHistogram } from './charts';
+import { HealthStrip, RunwayChart, ScoreHistogram } from './charts';
 import { MemberDetail } from './member-detail';
 import { MembersTable } from './members-table';
+
+const ENGAGEMENT_INTRO =
+  'Engagement Scores (0–100) show how actively members use Playmakers, based on attendance and introductions. The traffic light system translates engagement scores into Renewal Health Status: green is on track, yellow needs attention, red is at strong risk and needs proactive re-engagement.';
 
 const DUE_WINDOWS = [
   { key: 'all', label: 'Any date' },
@@ -39,7 +42,7 @@ function Card({ title, meta, action, children, padded = true }: { title: string;
   );
 }
 
-function Stat({ label, value, sub, tone }: { label: string; value: number; sub?: string; tone?: string }) {
+function Stat({ label, value, sub, tone }: { label: string; value: number | string; sub?: string; tone?: string }) {
   return (
     <div className="rounded-xl border border-white/10 bg-white/5 p-4">
       <p className="font-label text-sm text-white/70">{label}</p>
@@ -118,7 +121,6 @@ export function RenewalsView({
   const k = useMemo(() => kpis(members), [members]);
   const runway = useMemo(() => renewalRunway(members), [members]);
   const histogram = useMemo(() => scoreHistogram(members), [members]);
-  const mix = useMemo(() => pointsMix(members), [members]);
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -169,11 +171,11 @@ export function RenewalsView({
               <p className="font-label text-xs font-medium tracking-[0.12em] text-pm-coral uppercase">
                 {ok ? `Scores as of ${fmtDate(data.dataAsOf)} · read ${readAt}` : 'Playmakers'}
               </p>
-              <h1 className="mt-3 font-display text-[44px] leading-none uppercase md:text-[64px]">Member renewals</h1>
+              <h1 className="mt-3 font-display text-[44px] leading-none uppercase md:text-[64px]">Member Engagement and Renewals</h1>
               <p className="mt-3 max-w-[640px] font-sans text-base text-white/70">
                 {data.coach
-                  ? `${data.coach.name}'s members in ${listGroups(data.coach.coreGroups.map((g) => g.name))}: renewal health, what is driving each score, and who renews next. Click a member's name to open their dashboard.`
-                  : "Paid, active Playmakers members: renewal health, what is driving each score, and who renews next. Read live from Notion; edit there. Click a member's name to open their dashboard."}
+                  ? `Showing ${data.coach.name}'s members in ${listGroups(data.coach.coreGroups.map((g) => g.name))}. ${ENGAGEMENT_INTRO} Click a member's name to open their individual membership dashboard.`
+                  : `Showing active Playmakers members. ${ENGAGEMENT_INTRO} Read live from Notion; edit there. Click a member's name to open their individual membership dashboard.`}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -218,7 +220,7 @@ export function RenewalsView({
           )}
           {ok && (
             <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <Stat label="Active members" value={k.total} sub={k.avgScore !== null ? `Average score ${k.avgScore}` : undefined} />
+              <Stat label="Average Engagement Score" value={k.avgScore ?? '—'} sub={`of ${k.total} active member${k.total === 1 ? '' : 's'}`} />
               <Stat label="At risk (red + yellow)" value={k.byHealth.red + k.byHealth.yellow} tone={HEALTH_META.red.color} sub={`${k.byHealth.red} red · ${k.byHealth.yellow} yellow`} />
               <Stat
                 label="Renewing in 90 days"
@@ -236,28 +238,26 @@ export function RenewalsView({
         {!ok && <SetupNotice data={data} />}
         {ok && (
           <>
-            <Card title="Renewal health" meta="Click a colour to filter the table">
+            <Card
+              title="Engagement Score Distribution"
+              meta={`Members per 10 points, split by average score contribution${histogram.unscored ? ` · ${histogram.unscored} onboarding or unscored left out` : ''}`}
+            >
+              <ScoreHistogram buckets={histogram.buckets} />
+            </Card>
+
+            <Card title="Renewal Health Status" meta="Click a colour to filter the table">
               <HealthStrip counts={k.byHealth} total={k.total} active={health} onPick={setHealth} />
             </Card>
 
             <Card
-              title="Renewal runway"
+              title="Renewal Runway"
               meta={`Next ${runway.buckets.length} months${runway.later ? ` · ${runway.later} later` : ''}${runway.overdue ? ` · ${runway.overdue} overdue` : ''}${runway.undated ? ` · ${runway.undated} without a date` : ''}`}
             >
               <RunwayChart buckets={runway.buckets} />
             </Card>
 
-            <div className="grid gap-6 lg:grid-cols-2">
-              <Card title="Score distribution" meta={histogram.unscored ? `Scored members · ${histogram.unscored} onboarding or unscored left out` : 'Members per 10 points'}>
-                <ScoreHistogram buckets={histogram.buckets} />
-              </Card>
-              <Card title="What drives the score" meta="Average points by health">
-                {mix.length ? <PointsMix rows={mix} /> : <p className="text-sm text-pm-indigo/55">No scored members yet.</p>}
-              </Card>
-            </div>
-
             <Card
-              title="Members"
+              title="Engagement and Renewal Health by Member"
               meta={`${filtered.length} of ${members.length} · most at risk first`}
               padded={false}
               action={

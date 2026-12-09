@@ -2,7 +2,7 @@
 
 /** One member's renewal picture in a dialog. Read-only, like the admin panel's. */
 import { useEffect } from 'react';
-import { POINT_META, fmtDate } from '@/lib/renewals/model';
+import { SCORE_PARTS, fmtDate, scoreParts } from '@/lib/renewals/model';
 import type { PlaymakersMember } from '@/lib/renewals/types';
 import { ScoreBar, SessionDots } from './charts';
 import { HealthTag, RenewalWhen } from './members-table';
@@ -82,11 +82,11 @@ export function MemberDetail({
             </div>
             {m.assessment && <p>{m.assessment}</p>}
             {m.assessmentBasis && <p className="text-xs leading-relaxed text-pm-indigo/70">{m.assessmentBasis}</p>}
-            <div className="grid grid-cols-5 gap-2">
-              {POINT_META.map((p) => (
+            <div className="grid grid-cols-3 gap-2">
+              {SCORE_PARTS.map((p) => (
                 <div key={p.key} className="border-t-2 pt-1.5" style={{ borderColor: p.color }}>
                   <Label>{p.label}</Label>
-                  <div className="font-display text-[26px] leading-none">{m.points[p.key] ?? 0}</div>
+                  <div className="font-display text-[26px] leading-none">{scoreParts(m)[p.key]}</div>
                 </div>
               ))}
             </div>
@@ -124,8 +124,6 @@ export function MemberDetail({
               }
             />
             <Fact k="Open intros" v={m.openIntros ?? 0} />
-            <Fact k="Feature this year" v={m.currentYearFeature ?? '—'} />
-            <Fact k="Member feature" v={m.memberFeature ?? 'Not verified'} />
           </div>
 
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">

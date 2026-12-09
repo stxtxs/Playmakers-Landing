@@ -3,12 +3,13 @@
  * from Notion (assessment, or the manual override); nothing here re-scores a
  * member. These helpers only count, bucket and sort what Notion says.
  */
-import type { PlaymakersMember, RenewalHealth, RenewalPoints } from './types';
+import type { PlaymakersMember, RenewalHealth } from './types';
 
-/** Playmakers palette for health and score parts (Forest, Coral, Indigo plus two signal colours). */
+/** Playmakers palette for health and score parts (Forest, Coral, Indigo plus traffic-light signal colours). */
 const C = {
   red: '#d2584f',
   amber: '#e0a526',
+  green: '#3f9b6b',
   forest: '#274140',
   indigo: '#1b1a37',
   coral: '#f3b2af',
@@ -27,19 +28,27 @@ export const HEALTH_ORDER: RenewalHealth[] = ['red', 'yellow', 'green', 'onboard
 export const HEALTH_META: Record<RenewalHealth, { label: string; color: string }> = {
   red: { label: 'Red', color: C.red },
   yellow: { label: 'Yellow', color: C.amber },
-  green: { label: 'Green', color: C.forest },
+  green: { label: 'Green', color: C.green },
   onboarding: { label: 'Onboarding', color: C.slate },
   unscored: { label: 'Unscored', color: C.muted },
 };
 
-export type PointKey = keyof RenewalPoints;
-export const POINT_META: Array<{ key: PointKey; label: string; color: string }> = [
-  { key: 'core', label: 'Core group', color: C.forest },
-  { key: 'masterclass', label: 'Masterclasses', color: C.indigo },
+/**
+ * What makes up an Engagement Score. Core group and masterclass points count
+ * together as online sessions; content features are no longer scored.
+ */
+export type PartKey = 'online' | 'inPerson' | 'intro';
+export const SCORE_PARTS: Array<{ key: PartKey; label: string; color: string }> = [
+  { key: 'online', label: 'Online sessions', color: C.forest },
   { key: 'inPerson', label: 'In-person', color: C.coral },
-  { key: 'intro', label: 'Intros', color: C.sage },
-  { key: 'feature', label: 'Feature', color: C.amber },
+  { key: 'intro', label: 'Introductions', color: C.sage },
 ];
+
+/** A member's Engagement Score points per part. */
+export function scoreParts(m: PlaymakersMember): Record<PartKey, number> {
+  const p = m.points;
+  return { online: (p.core ?? 0) + (p.masterclass ?? 0), inPerson: p.inPerson ?? 0, intro: p.intro ?? 0 };
+}
 
 const DAY_MS = 86_400_000;
 
@@ -128,33 +137,31 @@ export function renewalRunway(members: PlaymakersMember[], months = runwayLength
   return { buckets, overdue, undated, later };
 }
 
-export interface ScoreBucket { from: number; to: number; count: number }
+export interface ScoreBucket {
+  from: number;
+  to: number;
+  count: number;
+  /** Average points per part for the members in this band (all zero when empty). */
+  avg: Record<PartKey, number>;
+}
 
-/** Members per 10-point score band (0–9 … 90–100). */
+const BANDS = 10;
+
+/** Members per 10-point Engagement Score band (0–9 … 90–100), with each band's average score parts. */
 export function scoreHistogram(members: PlaymakersMember[]): { buckets: ScoreBucket[]; unscored: number } {
-  const buckets: ScoreBucket[] = Array.from({ length: 10 }, (_, i) => ({ from: i * 10, to: i * 10 + 9, count: 0 }));
+  const groups: PlaymakersMember[][] = Array.from({ length: BANDS }, () => []);
   let unscored = 0;
   for (const m of members) {
     if (!isScored(m)) { unscored += 1; continue; }
-    const i = Math.min(9, Math.max(0, Math.floor((m.score as number) / 10)));
-    buckets[i]!.count += 1;
+    groups[Math.min(BANDS - 1, Math.max(0, Math.floor((m.score as number) / 10)))]!.push(m);
   }
-  buckets[9] = { ...buckets[9]!, to: SCORE_MAX };
+  const buckets = groups.map((group, i): ScoreBucket => {
+    const avg = Object.fromEntries(
+      SCORE_PARTS.map(({ key }) => [key, group.length ? group.reduce((s, m) => s + scoreParts(m)[key], 0) / group.length : 0]),
+    ) as Record<PartKey, number>;
+    return { from: i * 10, to: i === BANDS - 1 ? SCORE_MAX : i * 10 + 9, count: group.length, avg };
+  });
   return { buckets, unscored };
-}
-
-/** Average points per component for each health group with members. */
-export function pointsMix(members: PlaymakersMember[]): Array<{ health: RenewalHealth; n: number; avg: Record<PointKey, number>; total: number }> {
-  return HEALTH_ORDER.filter((h) => h !== 'unscored' && h !== 'onboarding')
-    .map((health) => {
-      const group = members.filter((m) => m.health === health && isScored(m));
-      const avg = Object.fromEntries(POINT_META.map(({ key }) => {
-        const sum = group.reduce((s, m) => s + (m.points[key] ?? 0), 0);
-        return [key, group.length ? sum / group.length : 0];
-      })) as Record<PointKey, number>;
-      return { health, n: group.length, avg, total: Object.values(avg).reduce((s, v) => s + v, 0) };
-    })
-    .filter((r) => r.n > 0);
 }
 
 /** Default table order: most at risk first, then the soonest renewal, then the lowest score. */
