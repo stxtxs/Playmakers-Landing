@@ -71,12 +71,19 @@ function SetupNotice({ data }: { data: PlaymakersRenewalsResponse }) {
   );
 }
 
+/** "Core 1", "Core 1 and Core 3", "Core 1, Core 2 and Core 3". */
+function listGroups(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? 'no Core Group';
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
+
 export function RenewalsView({
   initial,
   reload,
   memberHref,
   badge,
   onSignOut,
+  coachHref,
 }: {
   initial: PlaymakersRenewalsResponse;
   /** Reads renewals again; `true` skips the server's 5-minute cache. */
@@ -86,6 +93,8 @@ export function RenewalsView({
   /** Header badge, e.g. "Admin only" or "Coach view". */
   badge: string;
   onSignOut: () => void;
+  /** Admins: where "view as coach" opens for a coach (a new tab). Shown when the feed lists coaches. */
+  coachHref?: (email: string) => string;
 }) {
   const [data, setData] = useState(initial);
   const [refreshing, setRefreshing] = useState(false);
@@ -162,7 +171,9 @@ export function RenewalsView({
               </p>
               <h1 className="mt-3 font-display text-[44px] leading-none uppercase md:text-[64px]">Member renewals</h1>
               <p className="mt-3 max-w-[640px] font-sans text-base text-white/70">
-                Paid, active Playmakers members: renewal health, what is driving each score, and who renews next. Read live from Notion; edit there. Click a member&apos;s name to open their dashboard.
+                {data.coach
+                  ? `${data.coach.name}'s members in ${listGroups(data.coach.coreGroups.map((g) => g.name))}: renewal health, what is driving each score, and who renews next. Click a member's name to open their dashboard.`
+                  : "Paid, active Playmakers members: renewal health, what is driving each score, and who renews next. Read live from Notion; edit there. Click a member's name to open their dashboard."}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -184,6 +195,22 @@ export function RenewalsView({
               </button>
             </div>
           </div>
+          {coachHref && data.coaches && data.coaches.length > 0 && (
+            <div className="mt-6 flex flex-wrap items-center gap-2 font-label text-sm">
+              <span className="text-white/60">View as coach:</span>
+              {data.coaches.map((c) => (
+                <a
+                  key={c.email}
+                  href={coachHref(c.email)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-full border border-white/25 px-4 py-1.5 font-semibold text-white hover:bg-white/10"
+                >
+                  {c.name} · {listGroups(c.coreGroups)} ↗
+                </a>
+              ))}
+            </div>
+          )}
           {refreshNote && (
             <p className="mt-3 font-label text-sm text-white/70" role="status">
               {refreshNote}
