@@ -102,10 +102,9 @@ export function SignIn() {
           {IS_LOCAL_DEV && <DevPasswordSignIn />}
 
           <div className="mt-10 border-t border-white/15 pt-6">
-            <p className="font-label text-sm text-white/60">Are you a Playmakers coach?</p>
-            <a href="/coach" className="mt-2 inline-block font-label text-sm font-semibold text-pm-coral underline underline-offset-4 hover:text-white">
-              Coach login →
-            </a>
+            <p className="font-label text-sm text-white/60">
+              Playmakers coaches: sign in above with the email on your Notion account to see your Core Group.
+            </p>
           </div>
 
           {status.kind === 'error' && (
