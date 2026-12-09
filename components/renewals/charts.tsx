@@ -10,11 +10,11 @@ import {
   GREEN_MIN,
   HEALTH_META,
   HEALTH_ORDER,
-  POINT_META,
   SCORE_MAX,
+  SCORE_PARTS,
   YELLOW_MIN,
+  scoreParts,
   type MonthBucket,
-  type PointKey,
   type ScoreBucket,
 } from '@/lib/renewals/model';
 import type { PlaymakersMember, RenewalHealth } from '@/lib/renewals/types';
@@ -116,21 +116,46 @@ export function RunwayChart({ buckets, height = 180 }: { buckets: MonthBucket[];
   );
 }
 
-const bandColor = (from: number): string =>
-  from >= GREEN_MIN ? HEALTH_META.green.color : from >= YELLOW_MIN ? HEALTH_META.yellow.color : HEALTH_META.red.color;
-
-/** Members per 10-point score band, coloured by the 50 / 70 assessment bands. */
-export function ScoreHistogram({ buckets, height = 160 }: { buckets: ScoreBucket[]; height?: number }) {
+/**
+ * Members per 10-point Engagement Score band. Each bar is split by the average
+ * points its members earn from each part (online sessions, in-person,
+ * introductions), so it shows what drives scores at every level. The coloured
+ * lines underneath mark the Renewal Health bands.
+ */
+export function ScoreHistogram({ buckets, height = 200 }: { buckets: ScoreBucket[]; height?: number }) {
+  const [hover, setHover] = useState<number | null>(null);
   const max = Math.max(1, ...buckets.map((b) => b.count));
+  const shown = hover !== null ? buckets[hover] : null;
   return (
     <div>
+      <p className={`${tick} mb-2 min-h-4`}>
+        {shown && shown.count > 0 ? (
+          <>
+            Score {shown.from}–{shown.to}: <strong className="text-pm-indigo">{shown.count}</strong> member{shown.count === 1 ? '' : 's'} · average{' '}
+            {SCORE_PARTS.map((p) => `${p.label.toLowerCase()} ${shown.avg[p.key].toFixed(0)}`).join(' · ')}
+          </>
+        ) : (
+          'Hover a bar for the average score contribution of each category'
+        )}
+      </p>
       <div className="grid grid-cols-10 items-end gap-1" style={{ height }}>
-        {buckets.map((b) => (
-          <div key={b.from} title={`${b.from}–${b.to}: ${b.count} member${b.count === 1 ? '' : 's'}`} className="flex h-full flex-col justify-end">
-            {b.count > 0 && <div className="mb-1 text-center font-label text-[11px] font-bold text-pm-indigo">{b.count}</div>}
-            <div className="rounded-t" style={{ height: `${(b.count / max) * 82}%`, minHeight: b.count ? 4 : 0, background: bandColor(b.from) }} />
-          </div>
-        ))}
+        {buckets.map((b, i) => {
+          const parts = SCORE_PARTS.filter((p) => b.avg[p.key] > 0);
+          const sum = parts.reduce((t, p) => t + b.avg[p.key], 0);
+          return (
+            <div key={b.from} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} className="flex h-full flex-col justify-end">
+              {b.count > 0 && <div className="mb-1 text-center font-label text-[11px] font-bold text-pm-indigo">{b.count}</div>}
+              <div
+                className="flex flex-col-reverse overflow-hidden rounded-t transition-opacity"
+                style={{ height: `${(b.count / max) * 82}%`, minHeight: b.count ? 4 : 0, opacity: hover === null || hover === i ? 1 : 0.4, background: sum ? undefined : 'rgba(27,26,55,0.15)' }}
+              >
+                {parts.map((p) => (
+                  <div key={p.key} style={{ flex: b.avg[p.key], background: p.color }} />
+                ))}
+              </div>
+            </div>
+          );
+        })}
       </div>
       <div className="grid grid-cols-10 gap-1 border-t border-pm-indigo/15 pt-1.5">
         {buckets.map((b) => (
@@ -150,49 +175,24 @@ export function ScoreHistogram({ buckets, height = 160 }: { buckets: ScoreBucket
           </div>
         ))}
       </div>
-    </div>
-  );
-}
-
-/** Average points per component by health group: what green members do that red ones don't. */
-export function PointsMix({ rows }: { rows: Array<{ health: RenewalHealth; n: number; avg: Record<PointKey, number>; total: number }> }) {
-  const max = Math.max(SCORE_MAX * 0.5, ...rows.map((r) => r.total));
-  return (
-    <div className="grid gap-4">
-      {rows.map((r) => (
-        <div key={r.health} className="grid items-center gap-2.5" style={{ gridTemplateColumns: '112px minmax(0, 1fr) 40px' }}>
-          <div className="font-label text-sm">
-            <span aria-hidden className="mr-1.5 inline-block size-2 rounded-full" style={{ background: HEALTH_META[r.health].color }} />
-            {HEALTH_META[r.health].label} <span className="text-pm-indigo/50">({r.n})</span>
-          </div>
-          <div className="flex h-4 overflow-hidden rounded bg-pm-indigo/10">
-            {POINT_META.map(
-              (p) =>
-                r.avg[p.key] > 0 && (
-                  <div key={p.key} title={`${p.label}: ${r.avg[p.key].toFixed(1)} pts on average`} style={{ width: `${(r.avg[p.key] / max) * 100}%`, background: p.color }} />
-                ),
-            )}
-          </div>
-          <div className="text-right font-label text-sm font-bold">{r.total.toFixed(0)}</div>
-        </div>
-      ))}
-      <Legend items={POINT_META.map((p) => ({ label: p.label, color: p.color }))} />
+      <div className="mt-4">
+        <Legend items={SCORE_PARTS.map((p) => ({ label: p.label, color: p.color }))} />
+      </div>
     </div>
   );
 }
 
 /** A member's score as stacked component points on a 0–100 track, with the 50 / 70 marks. */
 export function ScoreBar({ member, width = 150 }: { member: PlaymakersMember; width?: number }) {
-  const { points, score } = member;
+  const { score } = member;
   if (score === null) return <span className="font-sans text-xs text-pm-indigo/50">Not scored</span>;
-  const tip = POINT_META.map((p) => `${p.label} ${points[p.key] ?? 0}`).join(' · ');
+  const parts = scoreParts(member);
+  const tip = SCORE_PARTS.map((p) => `${p.label} ${parts[p.key]}`).join(' · ');
   return (
     <div className="flex items-center gap-2" title={tip}>
       <div className="relative h-2.5 overflow-hidden rounded-full bg-pm-indigo/10" style={{ width }}>
         <div className="flex h-full">
-          {POINT_META.map(
-            (p) => (points[p.key] ?? 0) > 0 && <div key={p.key} style={{ width: `${((points[p.key] ?? 0) / SCORE_MAX) * 100}%`, background: p.color }} />,
-          )}
+          {SCORE_PARTS.map((p) => parts[p.key] > 0 && <div key={p.key} style={{ width: `${(parts[p.key] / SCORE_MAX) * 100}%`, background: p.color }} />)}
         </div>
         {[YELLOW_MIN, GREEN_MIN].map((t) => (
           <div key={t} aria-hidden className="absolute inset-y-0 w-px bg-pm-indigo/40" style={{ left: `${t}%` }} />
