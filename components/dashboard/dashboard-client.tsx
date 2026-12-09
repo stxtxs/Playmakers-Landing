@@ -5,7 +5,8 @@ import type { Session } from '@supabase/supabase-js';
 import { getSupabase } from '@/lib/supabase/client';
 import { fetchMyDashboard } from '@/lib/member-dashboard/api';
 import type { MemberDashboardPayload } from '@/lib/member-dashboard/types';
-import { NotAdminError, fetchRenewals } from '@/lib/renewals/api';
+import { fetchRenewals } from '@/lib/renewals/api';
+import { fetchAccess, fetchCoachMember, fetchCoachRenewals } from '@/lib/coach/api';
 import type { PlaymakersRenewalsResponse } from '@/lib/renewals/types';
 import { RenewalsView } from '@/components/renewals/renewals-view';
 import { AuthGate } from './auth-gate';
@@ -13,30 +14,39 @@ import { MemberDashboard } from './member-dashboard';
 
 const CONTACT_EMAIL = 'playmakers@sportstechx.com';
 
+/** Who opened someone else's member dashboard: an admin (`?as=`) or a coach (`?member=`). */
+type Preview = { by: 'admin' | 'coach'; email: string };
+
 type LoadState =
   | { kind: 'loading' }
   | { kind: 'renewals'; data: PlaymakersRenewalsResponse }
-  | { kind: 'loaded'; payload: MemberDashboardPayload; previewOf: string | null }
+  | { kind: 'coach'; data: PlaymakersRenewalsResponse; viewingAs: string | null }
+  | { kind: 'loaded'; payload: MemberDashboardPayload; preview: Preview | null }
   | { kind: 'failed'; message: string };
 
 /**
- * Who sees what after sign-in:
- * - Admins land on the member renewals view. The server decides who is an
- *   admin: it only answers GET /api/admin/playmakers/renewals for admins.
- * - Everyone else (a 403 there) gets their own member dashboard.
- * - /dashboard?as=<email> is an admin opening one member's dashboard from the
- *   renewals table; the server refuses `as` from anyone but an admin.
+ * Who sees what after sign-in. The server decides the role (GET
+ * /api/playmakers/access) and every route checks it again:
+ * - Admins land on all member renewals, with links to view as each coach.
+ * - Coaches (Facilitator on a Core Group in Notion) land on renewals for their
+ *   own Core Groups. /dashboard?member=<email> opens one of their members.
+ * - Everyone else gets their own member dashboard.
+ * - /dashboard?as=<email> is an admin seeing a coach's view or a member's
+ *   dashboard exactly as that person does; the server refuses `as` from
+ *   anyone but an admin.
  */
-async function load(token: string, as: string | null): Promise<LoadState> {
-  if (!as) {
-    try {
-      return { kind: 'renewals', data: await fetchRenewals(token) };
-    } catch (err) {
-      if (!(err instanceof NotAdminError)) throw err;
-    }
+async function load(token: string, as: string | null, member: string | null): Promise<LoadState> {
+  if (member) {
+    return { kind: 'loaded', payload: await fetchCoachMember(token, member), preview: { by: 'coach', email: member } };
   }
-  return { kind: 'loaded', payload: await fetchMyDashboard(token, as), previewOf: as };
+  const access = await fetchAccess(token, as);
+  if (access.role === 'admin') return { kind: 'renewals', data: await fetchRenewals(token) };
+  if (access.role === 'coach') return { kind: 'coach', data: await fetchCoachRenewals(token, false, as), viewingAs: as };
+  return { kind: 'loaded', payload: await fetchMyDashboard(token, as), preview: as ? { by: 'admin', email: as } : null };
 }
+
+const asHref = (email: string) => `/dashboard?as=${encodeURIComponent(email)}`;
+const memberOfCoachHref = (email: string) => `/dashboard?member=${encodeURIComponent(email)}`;
 
 export function DashboardClient() {
   return <AuthGate>{(session) => <SignedIn session={session} />}</AuthGate>;
@@ -53,8 +63,8 @@ function SignedIn({ session }: { session: Session }) {
   // stays on screen until the new response arrives, so a refresh is silent.
   useEffect(() => {
     let live = true;
-    const as = new URLSearchParams(window.location.search).get('as');
-    load(token, as)
+    const params = new URLSearchParams(window.location.search);
+    load(token, params.get('as'), params.get('member'))
       .then((next) => { if (live) setState(next); })
       .catch((err: unknown) => {
         if (live) setState({ kind: 'failed', message: err instanceof Error ? err.message : 'We could not load your dashboard.' });
@@ -80,7 +90,8 @@ function SignedIn({ session }: { session: Session }) {
         <RenewalsView
           initial={state.data}
           reload={(refresh) => fetchRenewals(token, refresh)}
-          memberHref={(email) => `/dashboard?as=${encodeURIComponent(email)}`}
+          memberHref={asHref}
+          coachHref={asHref}
           badge="Admin only"
           onSignOut={signOut}
         />
@@ -89,11 +100,36 @@ function SignedIn({ session }: { session: Session }) {
     );
   }
 
-  const { payload, previewOf } = state;
+  if (state.kind === 'coach') {
+    const { data, viewingAs } = state;
+    return (
+      <>
+        {viewingAs && (
+          <PreviewBar>
+            Admin view · you are seeing <strong>{data.coach?.name ?? viewingAs}</strong>&apos;s coach view exactly as they see it
+          </PreviewBar>
+        )}
+        <RenewalsView
+          initial={data}
+          reload={(refresh) => fetchCoachRenewals(token, refresh, viewingAs)}
+          memberHref={viewingAs ? asHref : memberOfCoachHref}
+          badge="Coach view"
+          onSignOut={signOut}
+        />
+        <SignOutBar email={session.user.email} />
+      </>
+    );
+  }
+
+  const { payload, preview } = state;
   if (payload.status === 'ok' && payload.dashboard) {
     return (
       <>
-        {previewOf && <PreviewBar email={previewOf} />}
+        {preview && (
+          <PreviewBar>
+            {preview.by === 'admin' ? 'Admin' : 'Coach'} view · you are seeing <strong>{preview.email}</strong>&apos;s dashboard exactly as they see it
+          </PreviewBar>
+        )}
         <MemberDashboard data={payload.dashboard} onSignOut={signOut} />
         <SignOutBar email={session.user.email} />
       </>
@@ -138,14 +174,12 @@ function PrimaryButton({ onClick, children }: { onClick: () => void; children: R
   );
 }
 
-/** Shown above a member's dashboard when an admin opened it from renewals. */
-function PreviewBar({ email }: { email: string }) {
+/** Pinned bar on a page opened from renewals: someone else's dashboard or coach view. */
+function PreviewBar({ children }: { children: React.ReactNode }) {
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 bg-pm-coral font-label text-sm text-pm-indigo">
       <div className="container-page flex flex-wrap items-center justify-between gap-2 py-2.5">
-        <span>
-          Admin view · you are seeing <strong>{email}</strong>&apos;s dashboard exactly as they see it
-        </span>
+        <span>{children}</span>
         <a href="/dashboard" className="font-semibold underline underline-offset-4">
           Back to renewals
         </a>

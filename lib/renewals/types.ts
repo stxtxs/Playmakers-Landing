@@ -51,6 +51,25 @@ export interface PlaymakersMember {
   notes: string | null;
 }
 
+/** A Core Group a coach facilitates. */
+export interface CoachGroup {
+  id: string;
+  name: string;
+}
+
+/** The coach a coach view belongs to. */
+export interface CoachSummary {
+  name: string;
+  coreGroups: CoachGroup[];
+}
+
+/** Admin feed only: a coach an admin can view as. */
+export interface CoachLink {
+  name: string;
+  email: string;
+  coreGroups: string[];
+}
+
 export interface PlaymakersRenewalsResponse {
   status: 'ok' | 'not_configured' | 'no_access' | 'error';
   message: string | null;
@@ -59,4 +78,8 @@ export interface PlaymakersRenewalsResponse {
   dataAsOf: string | null;
   members: PlaymakersMember[];
   coreGroups: Array<{ id: string; name: string }>;
+  /** Admin feed only: coaches to view as. */
+  coaches?: CoachLink[];
+  /** Coach feed only: whose groups these are. */
+  coach?: CoachSummary;
 }
