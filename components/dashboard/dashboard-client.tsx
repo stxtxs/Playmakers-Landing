@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { getSupabase } from '@/lib/supabase/client';
-import { fetchMyDashboard } from '@/lib/member-dashboard/api';
+import { fetchMyDashboard, sendIntroFeedback, sendIntroRequest, sendRsvp } from '@/lib/member-dashboard/api';
 import type { MemberDashboardPayload } from '@/lib/member-dashboard/types';
 import { fetchRenewals } from '@/lib/renewals/api';
 import { fetchAccess, fetchCoachMember, fetchCoachRenewals } from '@/lib/coach/api';
@@ -130,7 +130,14 @@ function SignedIn({ session }: { session: Session }) {
             {preview.by === 'admin' ? 'Admin' : 'Coach'} view · you are seeing <strong>{preview.email}</strong>&apos;s dashboard exactly as they see it
           </PreviewBar>
         )}
-        <MemberDashboard data={payload.dashboard} onSignOut={signOut} />
+        <MemberDashboard
+          data={payload.dashboard}
+          onSignOut={signOut}
+          visitKey={preview ? null : (session.user.email ?? null)}
+          onFeedback={preview ? undefined : (introId, value) => sendIntroFeedback(token, introId, value)}
+          onRequestIntro={preview ? undefined : (request) => sendIntroRequest(token, request)}
+          onRsvp={preview ? undefined : (eventId, going) => sendRsvp(token, eventId, going)}
+        />
         <SignOutBar email={session.user.email} />
       </>
     );

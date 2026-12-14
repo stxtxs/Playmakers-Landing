@@ -15,7 +15,3 @@ export const EVENTS_URL = `${CIRCLE}/c/events`;
 
 export const coreGroupLinks = (groupName: string | null | undefined) =>
   (groupName && BY_GROUP[groupName]) || { sessions: EVENTS_URL, recordings: null as string | null };
-
-/** Intro requests go to the team by email until the in-dashboard form ships. */
-export const INTRO_REQUEST_URL =
-  'mailto:playmakers@sportstechx.com?subject=Introduction%20request&body=Who%20would%20you%20like%20to%20meet%2C%20and%20why%3F';

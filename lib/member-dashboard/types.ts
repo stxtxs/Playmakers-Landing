@@ -4,14 +4,33 @@
  * playmakers-member.parse.ts there.
  */
 
-export type InvolvementState = 'getting_started' | 'involved' | 'fully_involved';
+export type InvolvementState = 'getting_started' | 'ready_for_more' | 'involved' | 'fully_involved';
 export type EventKind = 'core_group' | 'masterclass' | 'in_person' | 'other';
+export type IntroFeedback = 'valuable' | 'not_a_match';
+
+/** What a member sends from "Request an introduction". */
+export interface IntroRequest {
+  who: string;
+  kind: 'member' | 'external';
+  why: string;
+  /** The fellow member picked from the list, if they picked one. */
+  memberId?: string;
+}
+
+/** Another active member, for picking in "Request an introduction". */
+export interface DirectoryEntry {
+  id: string;
+  name: string;
+  company: string;
+}
 
 export interface SessionItem {
   id: string;
   title: string;
   date: string | null;
   attended: boolean;
+  /** The event page in Circle (masterclasses: where the recording is). Null when not known. */
+  url: string | null;
 }
 
 export interface InPersonItem {
@@ -28,7 +47,14 @@ export interface UpcomingItem {
   date: string | null;
   /** The event page in Circle, where the member RSVPs. Null when not known. */
   url: string | null;
+  /** True when the member can RSVP from the dashboard (Circle events with RSVPs open). */
+  canRsvp: boolean;
+  /** The member's RSVP in Circle. */
+  rsvp: Rsvp;
 }
+
+/** Going, invited (still to confirm in Circle), or not RSVP'd. */
+export type Rsvp = 'going' | 'invited' | null;
 
 export interface ConnectionItem {
   id: string;
@@ -38,6 +64,8 @@ export interface ConnectionItem {
   status: 'completed' | 'in_progress';
   date: string | null;
   dateIsEstimate: boolean;
+  /** The member's own answer on this intro (Notion Intro Feedback), if any. */
+  feedback: IntroFeedback | null;
 }
 
 export interface MemberDashboard {
@@ -47,6 +75,8 @@ export interface MemberDashboard {
     startup: string;
     /** The member's Core Group, with its coach (Notion "Facilitator") when set. */
     coreGroup: { id: string; name: string; coach: string | null } | null;
+    /** When they first joined Playmakers (ISO date). */
+    memberSince: string | null;
     season: {
       number: number;
       start: string | null;
@@ -67,6 +97,8 @@ export interface MemberDashboard {
     inProgress: number;
     items: ConnectionItem[];
   };
+  /** Other active members (name and company only), sorted by name. */
+  directory: DirectoryEntry[];
 }
 
 export interface MemberDashboardPayload {
