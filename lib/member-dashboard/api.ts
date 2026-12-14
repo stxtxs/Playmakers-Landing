@@ -1,4 +1,4 @@
-import type { MemberDashboardPayload } from './types';
+import type { IntroFeedback, IntroRequest, MemberDashboardPayload, Rsvp } from './types';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -15,4 +15,50 @@ export async function fetchMyDashboard(accessToken: string, as?: string | null):
   if (res.status === 401) throw new Error('Your session has expired. Please sign in again.');
   if (!res.ok) throw new Error(`We could not load your dashboard (error ${res.status}). Please try again.`);
   return (await res.json()) as MemberDashboardPayload;
+}
+
+/**
+ * POST /api/playmakers/me/connections/:introId/feedback: the member's answer on
+ * one of their own completed intros. The backend checks the intro is theirs.
+ */
+export async function sendIntroFeedback(accessToken: string, introId: string, value: IntroFeedback): Promise<void> {
+  if (!API_URL) throw new Error('The dashboard is not configured: NEXT_PUBLIC_API_URL is missing.');
+  const url = new URL(`/api/playmakers/me/connections/${encodeURIComponent(introId)}/feedback`, API_URL);
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ value }),
+  });
+  if (!res.ok) throw new Error(`We could not save that (error ${res.status}). Please try again.`);
+}
+
+/**
+ * POST /api/playmakers/me/events/:eventId/rsvp: RSVP (going) or cancel on an
+ * upcoming Circle event from the member's own dashboard. Resolves to their new
+ * state: going, invited (to confirm in Circle) or null after cancelling.
+ */
+export async function sendRsvp(accessToken: string, eventId: string, going: boolean): Promise<Rsvp> {
+  if (!API_URL) throw new Error('The dashboard is not configured: NEXT_PUBLIC_API_URL is missing.');
+  const url = new URL(`/api/playmakers/me/events/${encodeURIComponent(eventId)}/rsvp`, API_URL);
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ going }),
+  });
+  if (res.status === 429) throw new Error("You've changed a lot of RSVPs in the last hour. Please try again later.");
+  if (!res.ok) throw new Error('We could not update your RSVP. Please try again, or RSVP in Circle.');
+  const body = (await res.json()) as { rsvp: Rsvp };
+  return body.rsvp ?? null;
+}
+
+/** POST /api/playmakers/me/intro-requests: the member asks the team for an introduction. */
+export async function sendIntroRequest(accessToken: string, request: IntroRequest): Promise<void> {
+  if (!API_URL) throw new Error('The dashboard is not configured: NEXT_PUBLIC_API_URL is missing.');
+  const res = await fetch(new URL('/api/playmakers/me/intro-requests', API_URL), {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+  });
+  if (res.status === 429) throw new Error("You've sent a lot of requests in the last hour. Please try again later.");
+  if (!res.ok) throw new Error(`We could not send your request (error ${res.status}). Please try again.`);
 }

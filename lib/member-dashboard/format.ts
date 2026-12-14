@@ -30,25 +30,58 @@ export function monthYear(iso: string | null): string {
   return d ? tidy(d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: TZ })) : '';
 }
 
-/** Copy for each involvement state. Members never see a score, rank or colour. */
-export const STATE_COPY: Record<InvolvementState, { label: string; step: number; sentence: string }> = {
-  getting_started: {
-    label: 'Getting started',
-    step: 0,
+/** "Wed, 14 Jan · 17:00 CET", for the next Core Group session. Date only when no time is known. */
+export function sessionWhen(iso: string | null): string {
+  const d = parse(iso);
+  if (!d) return '';
+  const date = tidy(d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: TZ }));
+  if (!iso || iso.length === 10) return date;
+  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: TZ, timeZoneName: 'short' });
+  return `${date} · ${time.replace('GMT+1', 'CET').replace('GMT+2', 'CEST')}`;
+}
+
+/** Whole months from today until the season ends: "2 months to go". Null when unknown or past. */
+export function monthsToGo(end: string | null, today: Date = new Date()): string | null {
+  const d = parse(end);
+  if (!d) return null;
+  const months = (d.getFullYear() - today.getFullYear()) * 12 + (d.getMonth() - today.getMonth());
+  if (d.getTime() < today.getTime()) return null;
+  if (months <= 0) return 'Renews this month';
+  return `${months} ${months === 1 ? 'month' : 'months'} to go`;
+}
+
+/**
+ * The member-facing involvement states (Thomas, Dec 2026). Each is the
+ * translation of the internal traffic light: green, yellow, red, onboarding.
+ * Members never see a score, rank or colour. Wording is Thomas's, from the
+ * wireframe; sentences never claim a specific activity was done.
+ */
+export const STATE_COPY: Record<InvolvementState, { label: string; step: number | null; sentence: string }> = {
+  fully_involved: {
+    label: 'Fully involved',
+    step: 2,
     sentence:
-      'Plenty of opportunities are still open to you this membership season, from your Core Group to in-person events and introductions.',
+      "You're making the most of your membership this season, drawing on the rich experience of your fellow members and adding to theirs. Below is your season so far and what's coming up next.",
   },
   involved: {
     label: 'Involved',
     step: 1,
     sentence:
-      "You've taken part in your Core Group, Masterclasses and in-person events this membership season. Here's where you stand, and what's coming up next.",
+      "You're an active part of the network this season. Each online session, in-person event, and one-on-one connection adds to what you gain from your fellow members, and what they gain from you.",
   },
-  fully_involved: {
-    label: 'Fully involved',
-    step: 2,
-    sentence: "You've taken part in almost everything Playmakers has offered this membership season. Here's what's coming up next.",
+  ready_for_more: {
+    label: 'Ready for more',
+    step: 0,
+    sentence:
+      'There is more value waiting for you this season. Each online session, in-person event, and one-on-one connection adds to what you gain from your fellow members, and what they gain from you.',
+  },
+  getting_started: {
+    label: 'Getting started',
+    step: null,
+    sentence:
+      'Welcome to your first season. The more you take part, the more you gain from your fellow members, and they from you. Your involvement level appears after three Core Group sessions.',
   },
 };
 
-export const STATE_STEPS = ['Getting started', 'Involved', 'Fully involved'] as const;
+/** The scale shown beside the state; "Getting started" has none. */
+export const STATE_STEPS = ['Ready for more', 'Involved', 'Fully involved'] as const;
