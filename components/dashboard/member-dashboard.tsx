@@ -122,7 +122,7 @@ export function MemberDashboard({
             {coreGroup.sessions.length || nextCore.length ? (
               <ol className="mt-5 flex gap-2 overflow-x-auto pb-1">
                 {coreGroup.sessions.map((s) => (
-                  <PastSession key={s.id} session={s} recapUrl={links.recordings} />
+                  <PastSession key={s.id} session={s} />
                 ))}
                 {nextCore.map((u, i) => (
                   <NextSession key={u.id} item={u} first={i === 0} fallback={links.sessions} rsvps={rsvps} />
@@ -357,32 +357,34 @@ function Bar({ value, max }: { value: number; max: number }) {
 
 const SESSION = 'flex min-h-[104px] min-w-[86px] flex-1 flex-col justify-between rounded-xl p-3';
 
-function PastSession({ session: s, recapUrl }: { session: SessionItem; recapUrl: string | null }) {
-  if (s.attended) {
-    return (
-      <li className={`${SESSION} border border-pm-forest/15 bg-pm-forest/10`}>
-        <span className="flex items-center gap-1 font-label text-xs font-semibold text-pm-forest">
-          <Check className="size-3.5" /> Attended
-        </span>
-        <span className="font-label text-base font-semibold">{dayMonth(s.date)}</span>
-      </li>
-    );
-  }
-  const url = s.url ?? recapUrl;
-  const body = (
+/**
+ * A held Core Group session. Its recording in Circle (matched by the backend
+ * to this group's Recordings space and the session date) opens from the card:
+ * "Watch recording" on a missed session, the whole card on an attended one.
+ */
+function PastSession({ session: s }: { session: SessionItem }) {
+  const look = s.attended ? 'border border-pm-forest/15 bg-pm-forest/10' : 'border border-dashed border-pm-indigo/30';
+  const body = s.attended ? (
     <>
-      <span className="font-label text-xs font-semibold text-pm-forest">{url ? 'Read recap →' : 'Missed'}</span>
+      <span className="flex items-center gap-1 font-label text-xs font-semibold text-pm-forest">
+        <Check className="size-3.5" /> Attended
+      </span>
+      <span className="font-label text-base font-semibold">{dayMonth(s.date)}</span>
+    </>
+  ) : (
+    <>
+      <span className="font-label text-xs font-semibold text-pm-forest">{s.url ? 'Watch recording →' : 'Missed'}</span>
       <span className="font-label text-base text-stone">{dayMonth(s.date)}</span>
     </>
   );
   return (
     <li className="flex min-w-[86px] flex-1">
-      {url ? (
-        <a href={url} className={`${SESSION} border border-dashed border-pm-indigo/30 hover:border-pm-forest`}>
+      {s.url ? (
+        <a href={s.url} title={`Recording of the ${dayMonth(s.date)} session`} className={`${SESSION} ${look} hover:border-pm-forest`}>
           {body}
         </a>
       ) : (
-        <div className={`${SESSION} border border-dashed border-pm-indigo/30`}>{body}</div>
+        <div className={`${SESSION} ${look}`}>{body}</div>
       )}
     </li>
   );
