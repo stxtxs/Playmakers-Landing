@@ -1,20 +1,26 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import type { ConnectionItem, DirectoryEntry, IntroFeedback, MemberDashboard as Data, SessionItem, UpcomingItem } from '@/lib/member-dashboard/types';
-import { STATE_COPY, STATE_STEPS, dayMonth, fullDate, monthYear, monthsToGo, sessionWhen } from '@/lib/member-dashboard/format';
+import type { MemberDashboard as Data, SessionItem, UpcomingItem } from '@/lib/member-dashboard/types';
+import { STATE_COPY, STATE_STEPS, dayMonth, fullDate, monthYear, monthsToGo, sessionWhen, timeOfDay } from '@/lib/member-dashboard/format';
 import { EVENTS_URL, coreGroupLinks } from '@/lib/member-dashboard/circle';
-import { IntroRequestForm, type SendIntroRequest } from './intro-request-form';
 import { isNewSince, useLastSeen } from '@/lib/member-dashboard/last-seen';
+import type { SendIntroRequest } from './intro-request-form';
+import { Connections, type SaveFeedback } from './connections';
 import { RsvpAction, useRsvps, type Rsvps, type SendRsvp } from './rsvp';
+import { Card, CardTitle, Check, Empty, Label, NewTag, SectionTitle, plural, scrollToSection } from './ui';
 
 /**
- * The Playmakers member dashboard (Thomas's wireframe, Dec 2026): one
- * member's own season. Built on the Playmakers palette (Coral, Indigo,
- * Forest) and type (Teko display, Space Grotesk labels, Inter body).
+ * The Playmakers member dashboard, laid out as Thomas's screens (Dec 2026):
+ * one dark panel with the member's season at a glance, then their programme
+ * and their connections. Playmakers palette (Coral, Indigo, Forest) and type
+ * (Teko display, Space Grotesk labels, Inter body).
  *
  * Members RSVP to Circle events from here; recordings link out to Circle.
  * Intro feedback and intro requests are saved to Notion through the backend.
+ *
+ * NEW labels follow Thomas's briefing: Core Group sessions and the member's
+ * own past activity never get one.
  *
  * `visitKey` is the signed-in member's own email: it marks what is NEW since
  * their last visit. `onFeedback` saves their answer on a completed intro;
@@ -39,10 +45,10 @@ export function MemberDashboard({
   onRsvp?: SendRsvp;
 }) {
   const rsvps = useRsvps(onRsvp);
+  const [requestOpen, setRequestOpen] = useState(false);
   const { member, coreGroup, masterclasses, inPerson, upcoming, connections } = data;
   const since = useLastSeen(visitKey);
-  const isNew = (date: string | null) => isNewSince(since, date);
-  const count = (dates: Array<string | null>) => dates.filter(isNew).length;
+  const isNew = (date: string | null | undefined) => isNewSince(since, date ?? null);
   const links = coreGroupLinks(member.coreGroup?.name);
   const inSeason = (u: UpcomingItem) => !member.season.end || !u.date || u.date.slice(0, 10) <= member.season.end;
   const nextCore = upcoming.filter((u) => u.kind === 'core_group' && inSeason(u));
@@ -50,52 +56,59 @@ export function MemberDashboard({
   const nextInPerson = upcoming.find((u) => u.kind === 'in_person') ?? null;
   const toCatchUp = masterclasses.items.filter((m) => !m.attended);
 
-  return (
-    <main className="bg-band text-pm-indigo">
-      <Overview data={data} preview={preview} onSignOut={onSignOut} />
+  const newMasterclasses = toCatchUp.filter((m) => isNew(m.date)).length + (nextMasterclass && isNew(nextMasterclass.createdAt) ? 1 : 0);
+  const newInPerson = nextInPerson && isNew(nextInPerson.createdAt) ? 1 : 0;
+  const newConnections = connections.items.filter((c) => c.status === 'completed' && isNew(c.date)).length;
 
-      <div className="container-page space-y-14 py-10 md:py-14">
-        <section aria-label="Your season so far" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Tile
-            title="Core Groups"
-            value={coreGroup.attended}
-            of={coreGroup.held}
-            fresh={count(coreGroup.sessions.map((x) => x.date))}
-            note={nextCore[0] ? `Next: ${sessionWhen(nextCore[0].date)}` : 'Your next session will appear here'}
-            action={<RsvpAction item={nextCore[0] ?? null} rsvps={rsvps} label="Confirm participation" href={links.sessions} tone="primary" className="mt-4 w-full" />}
-          />
-          <Tile
-            title="Masterclasses"
-            value={masterclasses.attended}
-            of={masterclasses.held}
-            fresh={count(masterclasses.items.map((x) => x.date))}
-            note={toCatchUp.length ? `${toCatchUp.length} ${toCatchUp.length === 1 ? 'recording' : 'recordings'} to catch up on` : 'All caught up'}
-            action={<TileLink href="#masterclasses">Watch recordings</TileLink>}
-          />
-          <Tile
-            title="In-person events"
-            value={inPerson.attended}
-            fresh={count(inPerson.items.map((x) => x.date))}
-            note={inPerson.attended ? `${inPerson.membersMet} ${plural(inPerson.membersMet, 'member')} met in person` : 'Meet members at the next one'}
-            action={
-              <RsvpAction
-                item={nextInPerson}
-                rsvps={rsvps}
-                label={nextInPerson ? `RSVP · ${dayMonth(nextInPerson.date)}` : 'See upcoming events'}
-                href={EVENTS_URL}
-                tone="outline"
-                className="mt-4 w-full"
-              />
-            }
-          />
-          <Tile
-            title="Connections"
-            value={connections.total}
-            split={{ a: connections.members, b: connections.external }}
-            fresh={count(connections.items.map((x) => x.date))}
-            note={`${connections.members} ${plural(connections.members, 'member')} · ${connections.external} external`}
-            action={<TileLink href="#request">Request an introduction</TileLink>}
-          />
+  const openRequest = () => {
+    setRequestOpen(true);
+    requestAnimationFrame(() => scrollToSection('request'));
+  };
+
+  return (
+    <main className="bg-band pb-14 text-pm-indigo">
+      {/* Navy strip behind the site nav, whose links are white. */}
+      <div aria-hidden className="h-[max(112px,calc(165*var(--k)))] bg-pm-indigo" />
+      <div className="container-page space-y-14 pt-10">
+        <section aria-label="Your season so far" className="rounded-3xl bg-pm-indigo p-6 text-white md:p-8">
+          <Overview data={data} preview={preview} onSignOut={onSignOut} />
+
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <Tile
+              title="Core Groups"
+              value={coreGroup.attended}
+              of={coreGroup.held}
+              note={nextCore[0] ? `Next · ${sessionWhen(nextCore[0].date)}` : 'Your next session will appear here'}
+              action={<RsvpAction item={nextCore[0] ?? null} rsvps={rsvps} label="Confirm participation" href={links.sessions} tone="light" className="mt-4 w-full" />}
+            />
+            <Tile
+              title="Masterclasses"
+              value={masterclasses.attended}
+              of={masterclasses.held}
+              fresh={newMasterclasses}
+              note={toCatchUp.length ? `${toCatchUp.length} ${plural(toCatchUp.length, 'recording')} to catch up on` : 'All caught up'}
+              action={<TileButton onClick={() => scrollToSection('masterclasses')}>Watch recordings</TileButton>}
+            />
+            <Tile
+              title="In-person events"
+              value={inPerson.attended}
+              fresh={newInPerson}
+              note={inPerson.attended ? `${inPerson.membersMet} ${plural(inPerson.membersMet, 'member')} met in person` : 'Meet members at the next one'}
+              action={
+                <TileButton onClick={() => scrollToSection('in-person')}>
+                  {nextInPerson ? `RSVP · ${dayMonth(nextInPerson.date)}` : 'See past events'}
+                </TileButton>
+              }
+            />
+            <Tile
+              title="Connections"
+              value={connections.total}
+              split={{ a: connections.members, b: connections.external }}
+              fresh={newConnections}
+              note={`${connections.members} ${plural(connections.members, 'member')} · ${connections.external} external`}
+              action={<TileButton onClick={openRequest}>Request an introduction</TileButton>}
+            />
+          </div>
         </section>
 
         <section id="programme" className="scroll-mt-32 space-y-5">
@@ -103,29 +116,32 @@ export function MemberDashboard({
 
           <Card>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="font-label text-lg font-semibold">Core Group season{member.coreGroup ? ` · ${member.coreGroup.name}` : ''}</h3>
+              <CardTitle>Core Group season</CardTitle>
               <span className="font-sans text-sm text-stone">Your personal board of advisors</span>
             </div>
-            <ul className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-6">
-              {coreGroup.sessions.map((s) => (
-                <PastSession key={s.id} session={s} recapUrl={links.recordings} fresh={isNew(s.date)} />
-              ))}
-              {nextCore.map((u, i) => (
-                <NextSession key={u.id} item={u} first={i === 0} fallback={links.sessions} rsvps={rsvps} />
-              ))}
-            </ul>
-            {!coreGroup.sessions.length && !nextCore.length && <Empty>Your Core Group sessions will appear here.</Empty>}
+            {coreGroup.sessions.length || nextCore.length ? (
+              <ol className="mt-5 flex gap-2 overflow-x-auto pb-1">
+                {coreGroup.sessions.map((s) => (
+                  <PastSession key={s.id} session={s} recapUrl={links.recordings} />
+                ))}
+                {nextCore.map((u, i) => (
+                  <NextSession key={u.id} item={u} first={i === 0} fallback={links.sessions} rsvps={rsvps} />
+                ))}
+              </ol>
+            ) : (
+              <Empty>Your Core Group sessions will appear here.</Empty>
+            )}
           </Card>
 
           <div className="grid gap-5 lg:grid-cols-2">
             <Card id="masterclasses" className="scroll-mt-32">
-              <h3 className="font-label text-lg font-semibold">Masterclasses</h3>
-              {nextMasterclass && <Upcoming label="Next Masterclass" item={nextMasterclass} rsvps={rsvps} />}
+              <CardTitle>Masterclasses</CardTitle>
+              {nextMasterclass && <NextBanner label={`Next masterclass · ${monthYear(nextMasterclass.date)}`} item={nextMasterclass} fresh={isNew(nextMasterclass.createdAt)} rsvps={rsvps} />}
               {toCatchUp.length > 0 && (
                 <List title="Catch up">
                   {[...toCatchUp].reverse().map((m) => (
                     <Row key={m.id} title={m.title} sub={monthYear(m.date)} fresh={isNew(m.date)}>
-                      <a href={m.url ?? EVENTS_URL} className="font-label text-xs font-semibold text-pm-forest hover:underline">
+                      <a href={m.url ?? EVENTS_URL} className="font-label text-sm font-semibold text-pm-forest underline underline-offset-4 hover:text-pm-forest/80">
                         Watch recording →
                       </a>
                     </Row>
@@ -138,8 +154,8 @@ export function MemberDashboard({
                     .filter((m) => m.attended)
                     .reverse()
                     .map((m) => (
-                      <Row key={m.id} title={m.title} sub={monthYear(m.date)} fresh={isNew(m.date)}>
-                        <Check />
+                      <Row key={m.id} title={m.title} sub={monthYear(m.date)} light>
+                        <Attended />
                       </Row>
                     ))}
                 </List>
@@ -147,19 +163,19 @@ export function MemberDashboard({
               {!masterclasses.items.length && !nextMasterclass && <Empty>No Masterclasses yet this season.</Empty>}
             </Card>
 
-            <Card>
-              <h3 className="font-label text-lg font-semibold">In-person events</h3>
-              {nextInPerson && <Upcoming label="Coming up" item={nextInPerson} rsvps={rsvps} />}
-              {inPerson.items.length ? (
-                <List title="This season">
+            <Card id="in-person" className="scroll-mt-32">
+              <CardTitle>In-person events</CardTitle>
+              {nextInPerson && <NextBanner label={`Next event · ${dayMonth(nextInPerson.date)}`} item={nextInPerson} fresh={isNew(nextInPerson.createdAt)} rsvps={rsvps} />}
+              {inPerson.items.length > 0 ? (
+                <ul className="mt-3 divide-y divide-pm-indigo/10 border-b border-pm-indigo/10">
                   {[...inPerson.items].reverse().map((e) => (
-                    <Row key={e.id} title={e.title} sub={fullDate(e.date)} fresh={isNew(e.date)}>
-                      <span className="font-label text-xs font-semibold text-pm-forest">
+                    <Row key={e.id} title={e.title} sub={fullDate(e.date)}>
+                      <span className="font-label text-sm font-semibold text-pm-forest">
                         {e.membersMet} {plural(e.membersMet, 'member')} met
                       </span>
                     </Row>
                   ))}
-                </List>
+                </ul>
               ) : (
                 <Empty>You haven&apos;t joined an in-person event yet this season.</Empty>
               )}
@@ -167,7 +183,16 @@ export function MemberDashboard({
           </div>
         </section>
 
-        <Connections items={connections.items} isNew={isNew} onFeedback={onFeedback} onRequestIntro={onRequestIntro} directory={data.directory} />
+        <Connections
+          items={connections.items}
+          directory={data.directory}
+          firstName={member.firstName}
+          isNew={isNew}
+          onFeedback={onFeedback}
+          onRequestIntro={onRequestIntro}
+          requestOpen={requestOpen}
+          onRequestOpenChange={setRequestOpen}
+        />
 
         <p className="font-sans text-xs text-stone">
           Your activity comes from the Playmakers team&apos;s records. Something missing?{' '}
@@ -186,49 +211,61 @@ function Overview({ data, preview, onSignOut }: { data: Data; preview: boolean; 
   const toGo = monthsToGo(member.season.end);
 
   return (
-    <header className="bg-pm-indigo pt-[max(120px,calc(190*var(--k)))] pb-10 text-white md:pb-14">
-      <div className="container-page">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            {preview && (
-              <p className="mb-4 inline-block rounded-full border border-pm-coral/50 px-3 py-1 font-label text-xs tracking-[0.08em] text-pm-coral uppercase">
-                Design preview · sample data
-              </p>
-            )}
-            <h1 className="font-display text-[44px] leading-none uppercase md:text-[64px]">
-              Welcome back{member.firstName ? `, ${member.firstName}` : ''}
-            </h1>
-          </div>
+    <>
+      <div className="flex flex-wrap items-start justify-between gap-6">
+        <div>
+          {preview && (
+            <p className="mb-4 inline-block rounded-full border border-pm-coral/50 px-3 py-1 font-label text-xs tracking-[0.08em] text-pm-coral uppercase">
+              Design preview · sample data
+            </p>
+          )}
+          <h1 className="font-display text-[44px] leading-none uppercase md:text-[60px]">Welcome back{member.firstName ? `, ${member.firstName}` : ''}</h1>
           {onSignOut && (
-            <button
-              type="button"
-              onClick={onSignOut}
-              className="rounded-full border border-white/25 px-5 py-2.5 font-label text-sm font-semibold text-white hover:bg-white/10"
-            >
+            <button type="button" onClick={onSignOut} className="mt-2 font-label text-sm text-white/60 underline underline-offset-4 hover:text-white">
               Sign out
             </button>
           )}
         </div>
-
-        <div className="mt-8 grid gap-3 md:grid-cols-3">
-          <Info label="Member since" value={member.memberSince ? monthYear(member.memberSince) : '–'} />
-          <Info label={`Membership season ${member.season.number}`} value={toGo ?? (member.season.end ? `Ends ${fullDate(member.season.end)}` : '–')} />
-          <Info
-            label={member.coreGroup?.name ?? 'Core Group'}
-            value={member.coreGroup ? (member.coreGroup.coach ? `With coach ${member.coreGroup.coach}` : 'Coach to be confirmed') : 'Being assigned'}
+        <div className="grid w-full gap-2.5 sm:grid-cols-3 lg:w-auto">
+          <Badge icon={<StarIcon />} title="Playmakers member" sub={member.memberSince ? `Since ${monthYear(member.memberSince)}` : 'Welcome'} />
+          <Badge
+            icon={<CalendarIcon />}
+            title={`Membership season ${member.season.number}`}
+            sub={toGo ?? (member.season.end ? `Ends ${fullDate(member.season.end)}` : 'In progress')}
+          />
+          <Badge
+            icon={<PeopleIcon />}
+            title={member.coreGroup?.name.replace('Core', 'Core Group') ?? 'Core Group'}
+            sub={member.coreGroup ? (member.coreGroup.coach ? `With ${member.coreGroup.coach}` : 'Coach to be confirmed') : 'Being assigned'}
           />
         </div>
-
-        <div className="mt-8 grid gap-8 border-t border-white/15 pt-8 lg:grid-cols-[1.3fr_1fr] lg:items-center">
-          <div>
-            <Label className="text-white/60">Your involvement</Label>
-            <h2 className="mt-2 font-display text-[40px] leading-none uppercase md:text-[52px]">{state.label}</h2>
-            <p className="mt-3 max-w-[600px] font-sans text-base leading-relaxed text-white/80">{state.sentence}</p>
-          </div>
-          {state.step !== null && <Scale step={state.step} />}
-        </div>
       </div>
-    </header>
+
+      <div className="mt-7 grid gap-6 border-t border-white/15 pt-7 lg:grid-cols-[1.3fr_1fr] lg:items-center">
+        <div>
+          <Label className="text-white/60">Your involvement</Label>
+          <h2 className="mt-2 font-display text-[40px] leading-none uppercase md:text-[48px]">{state.label}</h2>
+          <p className="mt-2 max-w-[620px] font-sans text-base leading-relaxed text-white/80">{state.sentence}</p>
+        </div>
+        {state.step !== null ? (
+          <Scale step={state.step} />
+        ) : (
+          <p className="rounded-xl border border-dashed border-white/25 p-4 font-sans text-sm text-white/70">
+            Your involvement level appears after three Core Group sessions.
+          </p>
+        )}
+      </div>
+    </>
+  );
+}
+
+function Badge({ icon, title, sub }: { icon: ReactNode; title: string; sub: string }) {
+  return (
+    <div className="rounded-xl border border-white/10 bg-white/5 px-4 py-3 lg:min-w-[170px]">
+      <span className="text-pm-coral">{icon}</span>
+      <p className="mt-2 font-label text-sm font-semibold">{title}</p>
+      <p className="font-sans text-xs text-white/60">{sub}</p>
+    </div>
   );
 }
 
@@ -252,205 +289,6 @@ function Scale({ step }: { step: number }) {
   );
 }
 
-function Connections({
-  items,
-  isNew,
-  onFeedback,
-  onRequestIntro,
-  directory,
-}: {
-  items: ConnectionItem[];
-  directory: DirectoryEntry[];
-  isNew: (date: string | null) => boolean;
-  onFeedback?: SaveFeedback;
-  onRequestIntro?: SendIntroRequest;
-}) {
-  return (
-    <section id="connections" className="scroll-mt-32 space-y-5">
-      <SectionTitle>Your connections</SectionTitle>
-      <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
-        <Card>
-          {items.length ? (
-            <>
-              <h3 className="font-label text-lg font-semibold">People you&apos;ve connected with this season</h3>
-              <ul className="mt-3 divide-y divide-pm-indigo/10">
-                {items.map((c) => (
-                  <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-                    <span
-                      aria-hidden
-                      className={`grid size-10 shrink-0 place-items-center rounded-full font-label text-sm font-semibold ${c.type === 'member' ? 'bg-pm-forest/10 text-pm-forest' : 'bg-pm-coral/25 text-pm-indigo'}`}
-                    >
-                      {initials(c.name)}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-sans text-sm font-semibold">{c.name}</p>
-                      <p className="truncate font-sans text-xs text-stone">
-                        {[c.detail, c.date && (c.dateIsEstimate ? `added ${monthYear(c.date)}` : monthYear(c.date))].filter(Boolean).join(' · ')}
-                      </p>
-                    </div>
-                    <div className="flex gap-2">
-                      {isNew(c.date) && <NewTag />}
-                      {c.status === 'in_progress' && <Badge tone="coral">In progress</Badge>}
-                      <Badge tone={c.type === 'member' ? 'forest' : 'indigo'}>{c.type === 'member' ? 'Member' : 'External'}</Badge>
-                    </div>
-                    {c.status === 'completed' && <Feedback item={c} onSave={onFeedback} />}
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : (
-            <>
-              <h3 className="font-label text-lg font-semibold">Your first connections are on their way</h3>
-              <p className="mt-2 max-w-[520px] font-sans text-sm text-stone">
-                We&apos;re already looking at who in the network could be most useful to you. Tell us who you&apos;d most like to meet, and
-                we&apos;ll take it from there.
-              </p>
-            </>
-          )}
-        </Card>
-        <IntroRequestForm onSend={onRequestIntro} directory={directory} />
-      </div>
-    </section>
-  );
-}
-
-type SaveFeedback = (introId: string, value: IntroFeedback) => Promise<void>;
-
-const FEEDBACK_OPTIONS: Array<[IntroFeedback, string]> = [
-  ['valuable', 'Valuable'],
-  ['not_a_match', 'Not a match'],
-];
-
-/**
- * "Was this introduction useful?" on a completed connection. Shows the choice
- * at once and rolls back if saving fails. Read-only when `onSave` is absent
- * (admin and coach previews).
- */
-function Feedback({ item, onSave }: { item: ConnectionItem; onSave?: SaveFeedback }) {
-  const [value, setValue] = useState<IntroFeedback | null>(item.feedback);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  if (!onSave) {
-    const label = FEEDBACK_OPTIONS.find(([v]) => v === value)?.[1];
-    return label ? <p className="w-full pl-14 font-sans text-xs text-stone">Their feedback: {label}</p> : null;
-  }
-
-  const choose = async (next: IntroFeedback) => {
-    if (busy || next === value) return;
-    const previous = value;
-    setValue(next);
-    setBusy(true);
-    setFailed(false);
-    try {
-      await onSave(item.id, next);
-    } catch {
-      setValue(previous);
-      setFailed(true);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div role="group" aria-label={`Was the introduction to ${item.name} useful?`} className="flex w-full flex-wrap items-center gap-2 pl-14">
-      <span className="font-sans text-xs text-stone">{value ? 'Your feedback:' : 'How was this introduction?'}</span>
-      {FEEDBACK_OPTIONS.map(([v, label]) => (
-        <button
-          key={v}
-          type="button"
-          aria-pressed={value === v}
-          disabled={busy}
-          onClick={() => void choose(v)}
-          className={`rounded-full border px-3 py-1 font-label text-xs font-semibold transition-colors disabled:opacity-60 ${
-            value === v ? 'border-pm-forest bg-pm-forest text-white' : 'border-pm-indigo/20 text-pm-indigo hover:border-pm-forest'
-          }`}
-        >
-          {label}
-        </button>
-      ))}
-      {failed && <span className="font-sans text-xs text-pm-coral">Not saved. Please try again.</span>}
-    </div>
-  );
-}
-
-function PastSession({ session: s, recapUrl, fresh }: { session: SessionItem; recapUrl: string | null; fresh: boolean }) {
-  if (s.attended) {
-    return (
-      <li className="flex min-h-[92px] flex-col justify-between rounded-xl bg-pm-forest/10 p-3">
-        <span className="flex items-center justify-between font-label text-xs font-semibold text-pm-forest">
-          Attended <Check />
-        </span>
-        <span className="flex items-center justify-between font-label text-sm font-semibold">
-          {dayMonth(s.date)} {fresh && <NewTag />}
-        </span>
-      </li>
-    );
-  }
-  const body = (
-    <>
-      <span className="font-label text-xs font-semibold text-pm-forest">{recapUrl ? 'Read recap →' : 'Missed'}</span>
-      <span className="flex items-center justify-between font-label text-sm text-stone">
-        {dayMonth(s.date)} {fresh && <NewTag />}
-      </span>
-    </>
-  );
-  const cls = 'flex h-full min-h-[92px] flex-col justify-between rounded-xl border border-dashed border-pm-indigo/30 bg-white p-3';
-  return (
-    <li>
-      {recapUrl ? (
-        <a href={recapUrl} className={`${cls} hover:border-pm-forest`}>
-          {body}
-        </a>
-      ) : (
-        <div className={cls}>{body}</div>
-      )}
-    </li>
-  );
-}
-
-function NextSession({ item, first, fallback, rsvps }: { item: UpcomingItem; first: boolean; fallback: string; rsvps: Rsvps }) {
-  if (!first) {
-    return (
-      <li className="flex min-h-[92px] flex-col justify-between rounded-xl bg-pm-indigo/5 p-3">
-        <span className="font-label text-xs text-stone">Upcoming</span>
-        <span className="font-label text-sm text-stone">{dayMonth(item.date)}</span>
-      </li>
-    );
-  }
-  return (
-    <li className="sm:col-span-2">
-      <div className="flex h-full min-h-[92px] flex-col justify-between gap-2 rounded-xl bg-pm-forest p-3 text-white">
-        <span className="font-label text-xs font-semibold text-white/80">Next session</span>
-        <span className="font-label text-sm font-semibold">{sessionWhen(item.date)}</span>
-        <RsvpAction item={item} rsvps={rsvps} label="Confirm participation" href={fallback} tone="light" className="!py-1.5" />
-      </div>
-    </li>
-  );
-}
-
-function Upcoming({ label, item, rsvps }: { label: string; item: UpcomingItem; rsvps: Rsvps }) {
-  return (
-    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-pm-coral bg-pm-coral/10 p-4">
-      <div>
-        <p className="font-label text-xs font-semibold text-pm-forest">
-          {label} · {dayMonth(item.date)}
-        </p>
-        <p className="mt-1 font-sans text-sm font-semibold">{item.title}</p>
-      </div>
-      <RsvpAction item={item} rsvps={rsvps} label="RSVP" href={EVENTS_URL} tone="primary" className="!px-4 !py-2" />
-    </div>
-  );
-}
-
-function TileLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <a href={href} className="mt-4 rounded-lg border border-pm-indigo/20 px-3 py-2.5 text-center font-label text-sm font-semibold transition-colors hover:bg-pm-indigo/5">
-      {children}
-    </a>
-  );
-}
-
 function Tile({
   title,
   value,
@@ -469,52 +307,140 @@ function Tile({
   action: ReactNode;
 }) {
   return (
-    <div className="flex flex-col rounded-2xl border border-pm-indigo/10 bg-white p-5">
-      <p className="flex items-center justify-between font-label text-sm text-stone">
+    <div className="flex flex-col rounded-2xl border border-white/10 bg-white/5 p-5">
+      <p className="flex items-center justify-between gap-2 font-label text-sm text-white/80">
         {title}
-        {fresh > 0 && <NewTag>{fresh} new</NewTag>}
+        {fresh > 0 && (
+          <span className="flex items-center gap-1.5 font-label text-xs text-pm-coral">
+            <span aria-hidden className="size-1.5 rounded-full bg-pm-coral" />
+            {fresh > 9 ? '9+' : fresh} new
+          </span>
+        )}
       </p>
-      <p className="mt-1 font-display text-[44px] leading-none">
+      <p className="mt-2 font-display text-[44px] leading-none">
         {value}
-        {of !== undefined && <span className="ml-1.5 font-sans text-base text-stone">of {of}</span>}
+        {of !== undefined && <span className="ml-1.5 font-sans text-base text-white/60">of {of}</span>}
       </p>
       {of !== undefined && <Bar value={value} max={of} />}
       {split && split.a + split.b > 0 && (
         <div className="mt-3 flex h-1.5 gap-0.5 overflow-hidden rounded-full">
-          <div className="bg-pm-forest" style={{ flex: split.a }} />
-          <div className="bg-pm-coral" style={{ flex: split.b }} />
+          <div className="bg-pm-coral" style={{ flex: split.a }} />
+          <div className="bg-white/50" style={{ flex: split.b }} />
         </div>
       )}
-      <p className="mt-2 flex-1 font-sans text-xs text-stone">{note}</p>
+      <p className="mt-2 flex-1 font-sans text-xs text-white/60">{note}</p>
       {action}
     </div>
   );
 }
 
-function Info({ label, value }: { label: string; value: string }) {
+function TileButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-white/5 px-4 py-3">
-      <p className="font-label text-xs text-white/60">{label}</p>
-      <p className="mt-1 font-label text-base font-semibold">{value}</p>
+    <button
+      type="button"
+      onClick={onClick}
+      className="mt-4 rounded-lg border border-white/25 px-3 py-2.5 text-center font-label text-sm font-semibold transition-colors hover:bg-white/10"
+    >
+      {children}
+    </button>
+  );
+}
+
+function Bar({ value, max }: { value: number; max: number }) {
+  const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
+  return (
+    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/15" role="presentation">
+      <div className="h-full rounded-full bg-pm-coral" style={{ width: `${pct}%` }} />
     </div>
   );
 }
 
-function List({ title, children }: { title: string; children: React.ReactNode }) {
+const SESSION = 'flex min-h-[104px] min-w-[86px] flex-1 flex-col justify-between rounded-xl p-3';
+
+function PastSession({ session: s, recapUrl }: { session: SessionItem; recapUrl: string | null }) {
+  if (s.attended) {
+    return (
+      <li className={`${SESSION} border border-pm-forest/15 bg-pm-forest/10`}>
+        <span className="flex items-center gap-1 font-label text-xs font-semibold text-pm-forest">
+          <Check className="size-3.5" /> Attended
+        </span>
+        <span className="font-label text-base font-semibold">{dayMonth(s.date)}</span>
+      </li>
+    );
+  }
+  const url = s.url ?? recapUrl;
+  const body = (
+    <>
+      <span className="font-label text-xs font-semibold text-pm-forest">{url ? 'Read recap →' : 'Missed'}</span>
+      <span className="font-label text-base text-stone">{dayMonth(s.date)}</span>
+    </>
+  );
   return (
-    <div className="mt-4">
-      <Label className="text-stone">{title}</Label>
-      <ul className="mt-1 divide-y divide-pm-indigo/10">{children}</ul>
-    </div>
+    <li className="flex min-w-[86px] flex-1">
+      {url ? (
+        <a href={url} className={`${SESSION} border border-dashed border-pm-indigo/30 hover:border-pm-forest`}>
+          {body}
+        </a>
+      ) : (
+        <div className={`${SESSION} border border-dashed border-pm-indigo/30`}>{body}</div>
+      )}
+    </li>
   );
 }
 
-function Row({ title, sub, fresh, children }: { title: string; sub: string; fresh: boolean; children: React.ReactNode }) {
+function NextSession({ item, first, fallback, rsvps }: { item: UpcomingItem; first: boolean; fallback: string; rsvps: Rsvps }) {
+  if (!first) {
+    return (
+      <li className={`${SESSION} border border-pm-indigo/10 bg-pm-indigo/[0.03]`}>
+        <span className="font-label text-xs text-stone">Upcoming</span>
+        <span className="font-label text-base text-stone">{dayMonth(item.date)}</span>
+      </li>
+    );
+  }
   return (
-    <li className="flex items-center justify-between gap-4 py-3">
+    <li className={`${SESSION} min-w-[112px] bg-pm-forest text-white`}>
+      <span className="font-label text-xs font-semibold text-white/80">Next session</span>
+      <span>
+        <span className="block font-label text-base font-semibold">{dayMonth(item.date)}</span>
+        {timeOfDay(item.date) && <span className="block font-sans text-xs text-white/80">{timeOfDay(item.date)}</span>}
+        <RsvpAction item={item} rsvps={rsvps} label="Confirm" href={fallback} tone="inline" className="mt-1" />
+      </span>
+    </li>
+  );
+}
+
+/** The green "Next masterclass" / "Next event" banner at the top of a card. */
+function NextBanner({ label, item, fresh, rsvps }: { label: string; item: UpcomingItem; fresh: boolean; rsvps: Rsvps }) {
+  return (
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-pm-forest px-4 py-3.5 text-white">
       <div className="min-w-0">
-        <p className="font-sans text-sm font-semibold">
-          {title} {fresh && <NewTag />}
+        <p className="font-label text-xs font-semibold text-white/80">
+          {label}
+          {fresh && <NewTag onDark />}
+        </p>
+        <p className="mt-0.5 font-label text-base font-semibold">{item.title}</p>
+      </div>
+      <RsvpAction item={item} rsvps={rsvps} label="RSVP" href={EVENTS_URL} tone="light" className="!px-5 !py-2" />
+    </div>
+  );
+}
+
+function List({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="mt-5">
+      <Label className="text-stone">{title}</Label>
+      <ul className="mt-1 divide-y divide-pm-indigo/10 border-b border-pm-indigo/10">{children}</ul>
+    </div>
+  );
+}
+
+function Row({ title, sub, fresh = false, light = false, children }: { title: string; sub: string; fresh?: boolean; light?: boolean; children: ReactNode }) {
+  return (
+    <li className="flex items-center justify-between gap-4 py-3.5">
+      <div className="min-w-0">
+        <p className={`font-label text-base ${light ? '' : 'font-semibold'}`}>
+          {title}
+          {fresh && <NewTag />}
         </p>
         <p className="font-sans text-xs text-stone">{sub}</p>
       </div>
@@ -523,63 +449,40 @@ function Row({ title, sub, fresh, children }: { title: string; sub: string; fres
   );
 }
 
-function Bar({ value, max }: { value: number; max: number }) {
-  const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
+function Attended() {
   return (
-    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-pm-indigo/10" role="presentation">
-      <div className="h-full rounded-full bg-pm-forest" style={{ width: `${pct}%` }} />
-    </div>
-  );
-}
-
-function Card({ children, className = '', id }: { children: React.ReactNode; className?: string; id?: string }) {
-  return (
-    <div id={id} className={`rounded-2xl border border-pm-indigo/10 bg-white p-5 md:p-6 ${className}`}>
-      {children}
-    </div>
-  );
-}
-
-function SectionTitle({ children }: { children: React.ReactNode }) {
-  return <h2 className="font-display text-[34px] leading-none uppercase md:text-[40px]">{children}</h2>;
-}
-
-function Label({ children, className = '' }: { children: React.ReactNode; className?: string }) {
-  return <p className={`font-label text-xs font-medium tracking-[0.12em] uppercase ${className}`}>{children}</p>;
-}
-
-function Badge({ children, tone }: { children: React.ReactNode; tone: 'forest' | 'coral' | 'indigo' }) {
-  const tones = { forest: 'bg-pm-forest/10 text-pm-forest', coral: 'bg-pm-coral/30 text-pm-indigo', indigo: 'bg-pm-indigo/8 text-pm-indigo' };
-  return <span className={`rounded-full px-2.5 py-1 font-label text-xs font-semibold ${tones[tone]}`}>{children}</span>;
-}
-
-/** Marks what arrived since the member's last visit. */
-function NewTag({ children = 'New' }: { children?: React.ReactNode }) {
-  return (
-    <span className="ml-1 inline-block rounded-full bg-pm-coral px-2 py-0.5 align-middle font-label text-[11px] font-semibold tracking-[0.04em] text-pm-indigo uppercase">
-      {children}
+    <span className="flex items-center gap-1.5 font-label text-sm font-semibold text-pm-forest">
+      <Check /> Attended
     </span>
   );
 }
 
-function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="mt-3 font-sans text-sm text-stone">{children}</p>;
-}
-
-function Check() {
+function StarIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="size-5 text-pm-forest" aria-label="Attended">
-      <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} className="size-5" aria-hidden>
+      <path
+        strokeLinejoin="round"
+        d="M11.48 3.5a.56.56 0 0 1 1.04 0l2.13 5.11 5.52.44c.5.04.7.66.32.99l-4.2 3.6 1.28 5.38a.56.56 0 0 1-.84.61L12 16.73l-4.73 2.9a.56.56 0 0 1-.84-.61l1.28-5.38-4.2-3.6a.56.56 0 0 1 .32-.99l5.52-.44 2.13-5.11Z"
+      />
     </svg>
   );
 }
 
-const plural = (n: number, word: string): string => (n === 1 ? word : `${word}s`);
+function CalendarIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} className="size-5" aria-hidden>
+      <rect x="3.75" y="5.25" width="16.5" height="15" rx="2" />
+      <path strokeLinecap="round" d="M3.75 9.75h16.5M8 3v4M16 3v4" />
+    </svg>
+  );
+}
 
-const initials = (name: string): string =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() ?? '')
-    .join('');
+function PeopleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} className="size-5" aria-hidden>
+      <circle cx="9" cy="8" r="3.25" />
+      <circle cx="17" cy="9" r="2.5" />
+      <path strokeLinecap="round" d="M3 19.5c.6-3.2 3-5 6-5s5.4 1.8 6 5M15.5 14.6c2.6-.3 4.8 1.2 5.5 4.4" />
+    </svg>
+  );
+}

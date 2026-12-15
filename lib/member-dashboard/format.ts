@@ -30,14 +30,21 @@ export function monthYear(iso: string | null): string {
   return d ? tidy(d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: TZ })) : '';
 }
 
+/** "17:00 CET" on Berlin time. Empty when the date has no time. */
+export function timeOfDay(iso: string | null): string {
+  const d = parse(iso);
+  if (!d || !iso || iso.length === 10) return '';
+  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: TZ, timeZoneName: 'short' });
+  return time.replace('GMT+1', 'CET').replace('GMT+2', 'CEST');
+}
+
 /** "Wed, 14 Jan · 17:00 CET", for the next Core Group session. Date only when no time is known. */
 export function sessionWhen(iso: string | null): string {
   const d = parse(iso);
   if (!d) return '';
   const date = tidy(d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: TZ }));
-  if (!iso || iso.length === 10) return date;
-  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: TZ, timeZoneName: 'short' });
-  return `${date} · ${time.replace('GMT+1', 'CET').replace('GMT+2', 'CEST')}`;
+  const time = timeOfDay(iso);
+  return time ? `${date} · ${time}` : date;
 }
 
 /** Whole months from today until the season ends: "2 months to go". Null when unknown or past. */

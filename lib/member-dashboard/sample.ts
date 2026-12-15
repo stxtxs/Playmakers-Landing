@@ -45,7 +45,10 @@ export const sampleDashboard: MemberDashboard = {
     ],
   },
   upcoming: [
-    { id: 'u1', title: 'Example Innovation Exchange', kind: 'in_person', date: '2026-12-11T21:30:00.000Z', url: null, canRsvp: false, rsvp: null },
+    { id: 'u0', title: 'C1-09', kind: 'core_group', date: '2027-01-14T16:00:00.000Z', url: null, canRsvp: false, rsvp: null },
+    { id: 'u2', title: 'C1-10', kind: 'core_group', date: '2027-01-28T16:00:00.000Z', url: null, canRsvp: false, rsvp: null },
+    { id: 'u3', title: 'Example Masterclass on Fundraising', kind: 'masterclass', date: '2027-01-20T16:00:00.000Z', url: null, canRsvp: false, rsvp: null },
+    { id: 'u1', title: 'Example Innovation Exchange', kind: 'in_person', date: '2027-01-11T21:30:00.000Z', url: null, canRsvp: false, rsvp: null },
   ],
   connections: {
     total: 4,
@@ -56,7 +59,7 @@ export const sampleDashboard: MemberDashboard = {
       { id: 'c1', name: 'Sam Rivera', detail: 'Example Analytics', type: 'member', status: 'in_progress', date: '2026-11-20', dateIsEstimate: true, feedback: null },
       { id: 'c2', name: 'Jordan Lee', detail: 'Example Ventures', type: 'external', status: 'completed', date: '2026-10-18', dateIsEstimate: false, feedback: null },
       { id: 'c3', name: 'Priya Nair', detail: 'Example Health', type: 'member', status: 'completed', date: '2026-09-02', dateIsEstimate: false, feedback: null },
-      { id: 'c4', name: 'Tom Becker', detail: 'Example Venues', type: 'member', status: 'completed', date: '2026-06-11', dateIsEstimate: true, feedback: null },
+      { id: 'c4', name: 'Tom Becker', detail: 'Example Venues', type: 'member', status: 'completed', date: '2026-06-11', dateIsEstimate: true, feedback: 'valuable' },
     ],
   },
   directory: [
