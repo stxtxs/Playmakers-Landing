@@ -134,7 +134,7 @@ function SignedIn({ session }: { session: Session }) {
           data={payload.dashboard}
           onSignOut={signOut}
           visitKey={preview ? null : (session.user.email ?? null)}
-          onFeedback={preview ? undefined : (introId, value) => sendIntroFeedback(token, introId, value)}
+          onFeedback={preview ? undefined : (introId, value, reason) => sendIntroFeedback(token, introId, value, reason)}
           onRequestIntro={preview ? undefined : (request) => sendIntroRequest(token, request)}
           onRsvp={preview ? undefined : (eventId, going) => sendRsvp(token, eventId, going)}
         />
