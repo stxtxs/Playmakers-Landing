@@ -41,7 +41,9 @@ export type Rsvps = ReturnType<typeof useRsvps>;
 const TONES = {
   primary: 'bg-pm-forest text-white hover:bg-pm-forest/90',
   outline: 'border border-pm-indigo/20 hover:bg-pm-indigo/5',
-  light: 'bg-white text-pm-forest hover:bg-white/90',
+  light: 'bg-white text-pm-indigo hover:bg-white/90',
+  /** A small underlined link on the green "Next session" card. */
+  inline: '!p-0 !text-left text-xs text-white underline underline-offset-2 hover:text-white/80',
 } as const;
 
 /**
@@ -67,13 +69,15 @@ export function RsvpAction({
 }) {
   const base = `rounded-lg px-3 py-2.5 text-center font-label text-sm font-semibold transition-colors ${className}`;
   const state = item ? rsvps.stateOf(item) : null;
-  const onDark = tone === 'light';
+  const onDark = tone === 'light' || tone === 'inline';
   const muted = onDark ? 'text-white/80' : 'text-stone';
 
   if (item && state === 'going') {
     return (
-      <div className={`flex flex-col items-center gap-1 ${className}`}>
-        <span className={`w-full ${base} ${onDark ? 'bg-white/15 text-white' : 'bg-pm-forest/10 text-pm-forest'}`}>You&apos;re going ✓</span>
+      <div className={`flex flex-col gap-1 ${tone === 'inline' ? 'items-start' : 'items-center'} ${className}`}>
+        <span className={`w-full ${base} ${tone === 'inline' ? '!p-0 !text-left text-xs text-white' : onDark ? 'bg-white/15 text-white' : 'bg-pm-forest/10 text-pm-forest'}`}>
+          You&apos;re going ✓
+        </span>
         {rsvps.canChange(item) && (
           <button
             type="button"
@@ -92,7 +96,7 @@ export function RsvpAction({
   if (item && state === 'invited') {
     return (
       <a href={item.url ?? href} target="_blank" rel="noopener noreferrer" className={`${base} ${TONES[tone]}`}>
-        Invitation sent: confirm in Circle ↗
+        {tone === 'inline' ? 'Confirm in Circle ↗' : 'Invitation sent: confirm in Circle ↗'}
       </a>
     );
   }

@@ -21,13 +21,13 @@ export async function fetchMyDashboard(accessToken: string, as?: string | null):
  * POST /api/playmakers/me/connections/:introId/feedback: the member's answer on
  * one of their own completed intros. The backend checks the intro is theirs.
  */
-export async function sendIntroFeedback(accessToken: string, introId: string, value: IntroFeedback): Promise<void> {
+export async function sendIntroFeedback(accessToken: string, introId: string, value: IntroFeedback, reason?: string): Promise<void> {
   if (!API_URL) throw new Error('The dashboard is not configured: NEXT_PUBLIC_API_URL is missing.');
   const url = new URL(`/api/playmakers/me/connections/${encodeURIComponent(introId)}/feedback`, API_URL);
   const res = await fetch(url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ value }),
+    body: JSON.stringify(reason ? { value, reason } : { value }),
   });
   if (!res.ok) throw new Error(`We could not save that (error ${res.status}). Please try again.`);
 }

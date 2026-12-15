@@ -51,6 +51,8 @@ export interface UpcomingItem {
   canRsvp: boolean;
   /** The member's RSVP in Circle. */
   rsvp: Rsvp;
+  /** When the event was published, for its NEW label. Absent from older payloads. */
+  createdAt?: string | null;
 }
 
 /** Going, invited (still to confirm in Circle), or not RSVP'd. */
