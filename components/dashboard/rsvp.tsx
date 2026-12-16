@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import type { Rsvp, UpcomingItem } from '@/lib/member-dashboard/types';
+import { NEW_TAB } from './ui';
 
 /** Saves the member's RSVP (going) or cancels it; resolves to their new state in Circle. */
 export type SendRsvp = (eventId: string, going: boolean) => Promise<Rsvp>;
@@ -95,7 +96,7 @@ export function RsvpAction({
 
   if (item && state === 'invited') {
     return (
-      <a href={item.url ?? href} target="_blank" rel="noopener noreferrer" className={`${base} ${TONES[tone]}`}>
+      <a href={item.url ?? href} {...NEW_TAB} className={`${base} ${TONES[tone]}`}>
         {tone === 'inline' ? 'Confirm in Circle ↗' : 'Invitation sent: confirm in Circle ↗'}
       </a>
     );
@@ -103,7 +104,7 @@ export function RsvpAction({
 
   if (!item || !rsvps.canChange(item)) {
     return (
-      <a href={item?.url ?? href} className={`${base} ${TONES[tone]}`}>
+      <a href={item?.url ?? href} {...NEW_TAB} className={`${base} ${TONES[tone]}`}>
         {label}
       </a>
     );
