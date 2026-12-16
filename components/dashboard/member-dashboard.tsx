@@ -8,7 +8,7 @@ import { isNewSince, useLastSeen } from '@/lib/member-dashboard/last-seen';
 import type { SendIntroRequest } from './intro-request-form';
 import { Connections, type SaveFeedback } from './connections';
 import { RsvpAction, useRsvps, type Rsvps, type SendRsvp } from './rsvp';
-import { Card, CardTitle, Check, Empty, Label, NewTag, SectionTitle, plural, scrollToSection } from './ui';
+import { Card, CardTitle, Check, Empty, Label, NEW_TAB, NewTag, SectionTitle, plural, scrollToSection } from './ui';
 
 /**
  * The Playmakers member dashboard, laid out as Thomas's screens (Dec 2026):
@@ -141,7 +141,7 @@ export function MemberDashboard({
                 <List title="Catch up">
                   {[...toCatchUp].reverse().map((m) => (
                     <Row key={m.id} title={m.title} sub={monthYear(m.date)} fresh={isNew(m.date)}>
-                      <a href={m.url ?? EVENTS_URL} className="font-label text-sm font-semibold text-pm-forest underline underline-offset-4 hover:text-pm-forest/80">
+                      <a href={m.url ?? EVENTS_URL} {...NEW_TAB} className="font-label text-sm font-semibold text-pm-forest underline underline-offset-4 hover:text-pm-forest/80">
                         Watch recording →
                       </a>
                     </Row>
@@ -380,7 +380,7 @@ function PastSession({ session: s }: { session: SessionItem }) {
   return (
     <li className="flex min-w-[86px] flex-1">
       {s.url ? (
-        <a href={s.url} title={`Recording of the ${dayMonth(s.date)} session`} className={`${SESSION} ${look} hover:border-pm-forest`}>
+        <a href={s.url} {...NEW_TAB} title={`Recording of the ${dayMonth(s.date)} session`} className={`${SESSION} ${look} hover:border-pm-forest`}>
           {body}
         </a>
       ) : (
