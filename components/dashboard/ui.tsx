@@ -55,6 +55,9 @@ export function scrollToSection(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+/** Spread on every external link so it opens in a new browser tab. */
+export const NEW_TAB = { target: '_blank', rel: 'noopener noreferrer' } as const;
+
 export const plural = (n: number, word: string): string => (n === 1 ? word : `${word}s`);
 
 export const initials = (name: string): string =>
