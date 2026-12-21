@@ -83,8 +83,8 @@ export function IntroRequestForm({
         <div className="flex items-start gap-3">
           <Check className="mt-0.5 size-5 text-pm-forest" />
           <div>
-            <p className="font-label text-base font-semibold text-pm-forest">Request sent</p>
-            <p className="font-sans text-sm">Thanks{firstName ? `, ${firstName}` : ''}. We&apos;ll come back to you within a few days.</p>
+            <p className="font-label text-base font-semibold text-pm-forest">Thank you{firstName ? `, ${firstName}` : ''}</p>
+            <p className="font-sans text-sm">We&apos;re arranging your introduction and will be in touch within a few days.</p>
           </div>
         </div>
         <button type="button" onClick={reset} className="font-label text-sm font-semibold text-pm-forest underline underline-offset-4">

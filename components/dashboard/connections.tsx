@@ -13,9 +13,9 @@ export type SaveFeedback = (introId: string, value: IntroFeedback, reason?: stri
 type Answer = { value: IntroFeedback; justNow: boolean };
 
 /**
- * "Your connections" (Thomas's layout): one list, grouped into intros still
- * being arranged, intros waiting for the member's feedback, and feedback
- * already shared, then the "Request an introduction" tile. Answering moves a
+ * "Your connections" (Thomas's layout): completed intros only, grouped into
+ * those waiting for the member's feedback and feedback already shared (intros
+ * still being arranged stay hidden, per Thomas), then the "Request an introduction" tile. Answering moves a
  * row from "Waiting" to "Shared" straight away. Read-only without
  * `onFeedback` (admin and coach previews).
  */
@@ -41,7 +41,6 @@ export function Connections({
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const answerOf = (c: ConnectionItem): Answer | null => answers[c.id] ?? (c.feedback ? { value: c.feedback, justNow: false } : null);
 
-  const arranging = items.filter((c) => c.status === 'in_progress');
   const waiting = items.filter((c) => c.status === 'completed' && !answerOf(c));
   const shared = items.filter((c) => c.status === 'completed' && answerOf(c));
 
@@ -57,7 +56,7 @@ export function Connections({
       <Card>
         <CardTitle>People you&apos;ve connected with this season</CardTitle>
 
-        {items.length === 0 && (
+        {waiting.length + shared.length === 0 && (
           <div className="mt-4 rounded-xl bg-band p-5">
             <p className="font-label text-base font-semibold">Your first connections are on their way</p>
             <p className="mt-1 font-sans text-sm text-stone">
@@ -72,16 +71,6 @@ export function Connections({
             {waiting.map((c) => (
               <Person key={c.id} item={c} fresh={isNew(c.date)}>
                 {(close) => <FeedbackButtons item={c} onSave={onFeedback ? (v, r) => save(c, v, r) : undefined} onExpand={close} />}
-              </Person>
-            ))}
-          </Group>
-        )}
-
-        {arranging.length > 0 && (
-          <Group title="Being arranged">
-            {arranging.map((c) => (
-              <Person key={c.id} item={c} fresh={false}>
-                {() => <span className="font-sans text-sm text-stone">Introduction on its way</span>}
               </Person>
             ))}
           </Group>
