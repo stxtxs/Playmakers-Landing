@@ -82,6 +82,8 @@ export interface MemberDashboard {
     coreGroup: { id: string; name: string; coach: string | null } | null;
     /** When they first joined Playmakers (ISO date). */
     memberSince: string | null;
+    /** Tagged "Founding Member" in Circle. Absent from older payloads. */
+    founding?: boolean;
     season: {
       number: number;
       start: string | null;
@@ -111,8 +113,11 @@ export interface MemberDashboard {
 }
 
 export interface MemberDashboardPayload {
-  status: 'ok' | 'not_member' | 'unavailable';
+  /** `season_ended`: not renewed and past the 4-week grace period. */
+  status: 'ok' | 'not_member' | 'unavailable' | 'season_ended';
   message: string | null;
+  /** With `season_ended`: the season's last day (YYYY-MM-DD). */
+  seasonEndedOn?: string;
   fetchedAt: string | null;
   dashboard: MemberDashboard | null;
 }
