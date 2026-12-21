@@ -85,6 +85,10 @@ export interface MemberDashboard {
       end: string | null;
       month: number | null;
       months: number;
+      /** Paid for the next season (Notion "Renewed for next season"). */
+      renewed?: boolean;
+      /** On Stripe auto-renewal: never shown a Renew button. */
+      autoRenew?: boolean;
     };
   };
   involvement: { state: InvolvementState };

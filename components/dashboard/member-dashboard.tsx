@@ -2,9 +2,10 @@
 
 import { useState, type ReactNode } from 'react';
 import type { MemberDashboard as Data, SessionItem, UpcomingItem } from '@/lib/member-dashboard/types';
-import { STATE_COPY, STATE_STEPS, dayMonth, fullDate, monthYear, monthsToGo, sessionWhen, timeOfDay } from '@/lib/member-dashboard/format';
+import { STATE_COPY, STATE_STEPS, dayMonth, fullDate, monthYear, sessionWhen, timeOfDay } from '@/lib/member-dashboard/format';
 import { EVENTS_URL, coreGroupLinks } from '@/lib/member-dashboard/circle';
 import { isNewSince, useLastSeen } from '@/lib/member-dashboard/last-seen';
+import { renewHref, seasonBadge } from '@/lib/member-dashboard/renewal';
 import type { SendIntroRequest } from './intro-request-form';
 import { Connections, type SaveFeedback } from './connections';
 import { RsvpAction, useRsvps, type Rsvps, type SendRsvp } from './rsvp';
@@ -52,8 +53,8 @@ export function MemberDashboard({
   const links = coreGroupLinks(member.coreGroup?.name);
   const inSeason = (u: UpcomingItem) => !member.season.end || !u.date || u.date.slice(0, 10) <= member.season.end;
   const nextCore = upcoming.filter((u) => u.kind === 'core_group' && inSeason(u));
-  const nextMasterclass = upcoming.find((u) => u.kind === 'masterclass') ?? null;
-  const nextInPerson = upcoming.find((u) => u.kind === 'in_person') ?? null;
+  const [nextMasterclass = null, ...laterMasterclasses] = upcoming.filter((u) => u.kind === 'masterclass');
+  const [nextInPerson = null, ...laterInPerson] = upcoming.filter((u) => u.kind === 'in_person');
   const toCatchUp = masterclasses.items.filter((m) => !m.attended);
 
   const newMasterclasses = toCatchUp.filter((m) => isNew(m.date)).length + (nextMasterclass && isNew(nextMasterclass.createdAt) ? 1 : 0);
@@ -71,7 +72,7 @@ export function MemberDashboard({
       <div aria-hidden className="h-[max(112px,calc(165*var(--k)))] bg-pm-indigo" />
       <div className="container-page space-y-14 pt-10">
         <section aria-label="Your season so far" className="rounded-3xl bg-pm-indigo p-6 text-white md:p-8">
-          <Overview data={data} preview={preview} onSignOut={onSignOut} />
+          <Overview data={data} preview={preview} onSignOut={onSignOut} email={visitKey} />
 
           <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Tile
@@ -137,6 +138,7 @@ export function MemberDashboard({
             <Card id="masterclasses" className="scroll-mt-32">
               <CardTitle>Masterclasses</CardTitle>
               {nextMasterclass && <NextBanner label={`Next masterclass · ${monthYear(nextMasterclass.date)}`} item={nextMasterclass} fresh={isNew(nextMasterclass.createdAt)} rsvps={rsvps} />}
+              <ComingUp items={laterMasterclasses} sub={(u) => monthYear(u.date)} rsvps={rsvps} />
               {toCatchUp.length > 0 && (
                 <List title="Catch up">
                   {[...toCatchUp].reverse().map((m) => (
@@ -166,6 +168,7 @@ export function MemberDashboard({
             <Card id="in-person" className="scroll-mt-32">
               <CardTitle>In-person events</CardTitle>
               {nextInPerson && <NextBanner label={`Next event · ${dayMonth(nextInPerson.date)}`} item={nextInPerson} fresh={isNew(nextInPerson.createdAt)} rsvps={rsvps} />}
+              <ComingUp items={laterInPerson} sub={(u) => fullDate(u.date)} rsvps={rsvps} />
               {inPerson.items.length > 0 ? (
                 <ul className="mt-3 divide-y divide-pm-indigo/10 border-b border-pm-indigo/10">
                   {[...inPerson.items].reverse().map((e) => (
@@ -205,10 +208,10 @@ export function MemberDashboard({
   );
 }
 
-function Overview({ data, preview, onSignOut }: { data: Data; preview: boolean; onSignOut?: () => void }) {
+function Overview({ data, preview, onSignOut, email }: { data: Data; preview: boolean; onSignOut?: () => void; email: string | null }) {
   const { member, involvement } = data;
   const state = STATE_COPY[involvement.state];
-  const toGo = monthsToGo(member.season.end);
+  const season = seasonBadge(member.season);
 
   return (
     <>
@@ -229,9 +232,11 @@ function Overview({ data, preview, onSignOut }: { data: Data; preview: boolean; 
         <div className="grid w-full gap-2.5 sm:grid-cols-3 lg:w-auto">
           <Badge icon={<StarIcon />} title="Playmakers member" sub={member.memberSince ? `Since ${monthYear(member.memberSince)}` : 'Welcome'} />
           <Badge
-            icon={<CalendarIcon />}
-            title={`Membership season ${member.season.number}`}
-            sub={toGo ?? (member.season.end ? `Ends ${fullDate(member.season.end)}` : 'In progress')}
+            icon={season.icon === 'check' ? <CheckCircleIcon /> : <CalendarIcon />}
+            title={season.title}
+            sub={season.sub}
+            hover={season.hover}
+            renewHref={season.open ? renewHref(email) : null}
           />
           <Badge
             icon={<PeopleIcon />}
@@ -259,12 +264,23 @@ function Overview({ data, preview, onSignOut }: { data: Data; preview: boolean; 
   );
 }
 
-function Badge({ icon, title, sub }: { icon: ReactNode; title: string; sub: string }) {
+/**
+ * One badge in the top panel. With `renewHref` (renewal open) it gets the
+ * accent outline, an accent countdown and a Renew button top right.
+ */
+function Badge({ icon, title, sub, hover = null, renewHref = null }: { icon: ReactNode; title: string; sub: string; hover?: string | null; renewHref?: string | null }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-white/5 px-4 py-3 lg:min-w-[170px]">
-      <span className="text-pm-coral">{icon}</span>
+    <div title={hover ?? undefined} className={`rounded-xl border bg-white/5 px-4 py-3 lg:min-w-[170px] ${renewHref ? 'border-pm-coral' : 'border-white/10'}`}>
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-pm-coral">{icon}</span>
+        {renewHref && (
+          <a href={renewHref} {...NEW_TAB} className="rounded-full bg-pm-coral px-3 py-0.5 font-label text-xs font-semibold text-pm-indigo hover:bg-pm-coral/90">
+            Renew
+          </a>
+        )}
+      </div>
       <p className="mt-2 font-label text-sm font-semibold">{title}</p>
-      <p className="font-sans text-xs text-white/60">{sub}</p>
+      <p className={`font-sans text-xs ${renewHref ? 'text-pm-coral' : 'text-white/60'}`}>{sub}</p>
     </div>
   );
 }
@@ -395,7 +411,10 @@ function NextSession({ item, first, fallback, rsvps }: { item: UpcomingItem; fir
     return (
       <li className={`${SESSION} border border-pm-indigo/10 bg-pm-indigo/[0.03]`}>
         <span className="font-label text-xs text-stone">Upcoming</span>
-        <span className="font-label text-base text-stone">{dayMonth(item.date)}</span>
+        <span>
+          <span className="block font-label text-base text-stone">{dayMonth(item.date)}</span>
+          <RsvpAction item={item} rsvps={rsvps} label="Confirm" href={fallback} tone="link" className="mt-1" />
+        </span>
       </li>
     );
   }
@@ -433,6 +452,20 @@ function List({ title, children }: { title: string; children: ReactNode }) {
       <Label className="text-stone">{title}</Label>
       <ul className="mt-1 divide-y divide-pm-indigo/10 border-b border-pm-indigo/10">{children}</ul>
     </div>
+  );
+}
+
+/** Later masterclasses or events after the "Next" banner, each with its own RSVP. */
+function ComingUp({ items, sub, rsvps }: { items: UpcomingItem[]; sub: (u: UpcomingItem) => string; rsvps: Rsvps }) {
+  if (!items.length) return null;
+  return (
+    <List title="Coming up">
+      {items.map((u) => (
+        <Row key={u.id} title={u.title} sub={sub(u)}>
+          <RsvpAction item={u} rsvps={rsvps} label="RSVP" href={u.url ?? EVENTS_URL} tone="outline" className="!px-4 !py-1.5" />
+        </Row>
+      ))}
+    </List>
   );
 }
 
@@ -475,6 +508,15 @@ function CalendarIcon() {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} className="size-5" aria-hidden>
       <rect x="3.75" y="5.25" width="16.5" height="15" rx="2" />
       <path strokeLinecap="round" d="M3.75 9.75h16.5M8 3v4M16 3v4" />
+    </svg>
+  );
+}
+
+function CheckCircleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} className="size-5" aria-hidden>
+      <circle cx="12" cy="12" r="8.25" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="m8.5 12.25 2.25 2.25 4.75-5" />
     </svg>
   );
 }

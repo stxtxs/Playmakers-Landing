@@ -47,16 +47,6 @@ export function sessionWhen(iso: string | null): string {
   return time ? `${date} · ${time}` : date;
 }
 
-/** Whole months from today until the season ends: "2 months to go". Null when unknown or past. */
-export function monthsToGo(end: string | null, today: Date = new Date()): string | null {
-  const d = parse(end);
-  if (!d) return null;
-  const months = (d.getFullYear() - today.getFullYear()) * 12 + (d.getMonth() - today.getMonth());
-  if (d.getTime() < today.getTime()) return null;
-  if (months <= 0) return 'Renews this month';
-  return `${months} ${months === 1 ? 'month' : 'months'} to go`;
-}
-
 /**
  * The member-facing involvement states (Thomas, Dec 2026). Each is the
  * translation of the internal traffic light: green, yellow, red, onboarding.
