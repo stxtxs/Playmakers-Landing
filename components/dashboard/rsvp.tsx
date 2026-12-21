@@ -54,6 +54,9 @@ const TONES = {
  * is going, then "You're going ✓" with a small "Can't make it". When Circle
  * only invited them (the event needs confirming there), it says so and links
  * to the event. Falls back to a plain link when RSVP isn't possible here.
+ * Core Group sessions from the Google Calendar (`via: 'calendar'`) are
+ * confirmed by accepting the invite in the member's own calendar, so they
+ * only show the answer: going, "Accept your calendar invite", or "Not going".
  */
 export function RsvpAction({
   item,
@@ -75,6 +78,14 @@ export function RsvpAction({
   const onDark = tone === 'light' || tone === 'inline';
   const small = tone === 'inline' || tone === 'link';
   const muted = onDark ? 'text-white/80' : 'text-stone';
+
+  if (item?.via === 'calendar' && state !== 'going') {
+    return (
+      <span className={`${base} ${small ? `!p-0 !text-left text-xs ${onDark ? 'text-white/90' : 'text-stone'}` : onDark ? 'bg-white/15 text-white' : 'bg-pm-indigo/5 text-stone'}`}>
+        {state === 'declined' ? 'Not going' : small ? 'Accept your invite' : 'Accept your calendar invite'}
+      </span>
+    );
+  }
 
   if (item && state === 'going') {
     return (

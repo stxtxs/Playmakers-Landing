@@ -49,14 +49,17 @@ export interface UpcomingItem {
   url: string | null;
   /** True when the member can RSVP from the dashboard (Circle events with RSVPs open). */
   canRsvp: boolean;
-  /** The member's RSVP in Circle. */
+  /** The member's RSVP, in Circle or (when `via` is calendar) on their Google Calendar invite. */
   rsvp: Rsvp;
+  /** Set when the session comes from the Playmakers Google Calendar: members confirm in their own calendar. */
+  via?: 'calendar';
   /** When the event was published, for its NEW label. Absent from older payloads. */
   createdAt?: string | null;
 }
 
 /** Going, invited (still to confirm in Circle), or not RSVP'd. */
-export type Rsvp = 'going' | 'invited' | null;
+/** Going; invited (still to confirm, in Circle or in their calendar); declined (said no to a calendar invite). */
+export type Rsvp = 'going' | 'invited' | 'declined' | null;
 
 export interface ConnectionItem {
   id: string;
