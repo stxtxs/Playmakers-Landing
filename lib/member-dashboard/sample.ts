@@ -49,6 +49,8 @@ export const sampleDashboard: MemberDashboard = {
     { id: 'u2', title: 'C1-10', kind: 'core_group', date: '2027-01-28T16:00:00.000Z', url: null, canRsvp: false, rsvp: null },
     { id: 'u3', title: 'Example Masterclass on Fundraising', kind: 'masterclass', date: '2027-01-20T16:00:00.000Z', url: null, canRsvp: false, rsvp: null },
     { id: 'u1', title: 'Example Innovation Exchange', kind: 'in_person', date: '2027-01-11T21:30:00.000Z', url: null, canRsvp: false, rsvp: null },
+    { id: 'u4', title: 'Example Masterclass on Pricing', kind: 'masterclass', date: '2027-02-17T16:00:00.000Z', url: null, canRsvp: false, rsvp: null },
+    { id: 'u5', title: 'Example Summer Meetup', kind: 'in_person', date: '2027-03-04T17:00:00.000Z', url: null, canRsvp: false, rsvp: null },
   ],
   connections: {
     total: 4,
