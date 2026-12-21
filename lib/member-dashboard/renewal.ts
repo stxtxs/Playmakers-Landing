@@ -8,6 +8,8 @@ export const RENEW_URL = 'https://buy.stripe.com/fZu00kf1L8Ep93v0Fhcwg0r';
 const RENEWAL_WINDOW_DAYS = 56;
 /** From this many days left, the countdown switches from weeks to days. */
 const DAYS_FROM = 14;
+/** Unrenewed members keep the dashboard this long after the season's last day. */
+const GRACE_DAYS = 28;
 
 const DAY_MS = 86_400_000;
 
@@ -46,9 +48,11 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 /**
  * The season badge in the top panel (Thomas's renewal design, Dec 2026):
  * quiet for most of the season, "Renewal open" with a countdown in the last
- * 8 weeks (weeks, then days, then "Last day"), "Renewed" once the team ticks
- * "Renewed for next season" in Notion. Members on auto-renewal never see the
- * Renew button. Counted in calendar days, the last day included.
+ * 8 weeks (weeks, then days, then "Last day"), "Renewed" once Stripe or the
+ * Notion tick says so. After the last day, unrenewed members get a 4-week
+ * grace countdown with the Renew button. Members on auto-renewal see the same
+ * countdown in the quiet style, without the button (Stripe emails them a
+ * month before). Counted in calendar days, the last day included.
  *
  * `season.end` is Notion's "Renewal date": the day the next season starts
  * (1 Feb 2027), so the season's last day is the day before (31 Jan).
@@ -69,11 +73,20 @@ export function seasonBadge(season: MemberDashboard['member']['season'], now: Da
   const daysLeft = Math.round((utc(end) - utc(today)) / DAY_MS) + 1;
 
   if (daysLeft > RENEWAL_WINDOW_DAYS) return quiet(`${plural(wholeMonths(today, end), 'month')} to go`, hover);
-  if (season.autoRenew) return quiet(daysLeft > 0 ? `Renews automatically ${dayMonth(nextStart)}` : 'Renewing automatically', hover);
 
-  const open = (sub: string): SeasonBadge => ({ open: true, icon: 'calendar', title: 'Renewal open', sub, hover });
-  if (daysLeft <= 0) return { open: true, icon: 'calendar', title: `Season ${n} ended`, sub: fullDate(end), hover };
-  if (daysLeft === 1) return open(`Last day of season ${n}`);
-  if (daysLeft <= DAYS_FROM) return open(`${daysLeft} days left`);
-  return open(`${plural(Math.floor(daysLeft / 7), 'week')} left`);
+  if (daysLeft <= 0) {
+    if (season.autoRenew) return quiet(`Ended ${dayMonth(end)}`, hover);
+    const graceLeft = GRACE_DAYS + daysLeft;
+    return {
+      open: true,
+      icon: 'calendar',
+      title: `Season ${n} ended`,
+      sub: graceLeft <= 1 ? 'Last day to renew' : `${graceLeft} days left to renew`,
+      hover,
+    };
+  }
+
+  const countdown = daysLeft === 1 ? `Last day of season ${n}` : daysLeft <= DAYS_FROM ? `${daysLeft} days left` : `${plural(Math.floor(daysLeft / 7), 'week')} left`;
+  if (season.autoRenew) return quiet(countdown, hover);
+  return { open: true, icon: 'calendar', title: 'Renewal open', sub: countdown, hover };
 }

@@ -5,12 +5,15 @@ import type { Session } from '@supabase/supabase-js';
 import { getSupabase } from '@/lib/supabase/client';
 import { fetchMyDashboard, sendIntroFeedback, sendIntroRequest, sendRsvp } from '@/lib/member-dashboard/api';
 import type { MemberDashboardPayload } from '@/lib/member-dashboard/types';
+import { fullDate } from '@/lib/member-dashboard/format';
+import { renewHref } from '@/lib/member-dashboard/renewal';
 import { fetchRenewals } from '@/lib/renewals/api';
 import { fetchAccess, fetchCoachMember, fetchCoachRenewals } from '@/lib/coach/api';
 import type { PlaymakersRenewalsResponse } from '@/lib/renewals/types';
 import { RenewalsView } from '@/components/renewals/renewals-view';
 import { AuthGate } from './auth-gate';
 import { MemberDashboard } from './member-dashboard';
+import { NEW_TAB } from './ui';
 
 const CONTACT_EMAIL = 'playmakers@sportstechx.com';
 
@@ -140,6 +143,22 @@ function SignedIn({ session }: { session: Session }) {
         />
         <SignOutBar email={session.user.email} />
       </>
+    );
+  }
+  if (payload.status === 'season_ended') {
+    const renew = preview ? null : renewHref(session.user.email ?? null);
+    return (
+      <Notice
+        title="Your membership season has ended"
+        body={`Your season ended on ${fullDate(payload.seasonEndedOn ?? null)}. Renew to keep your dashboard and your place in Playmakers. Questions? Email ${CONTACT_EMAIL}.`}
+        action={
+          renew ? (
+            <a href={renew} {...NEW_TAB} className="inline-block rounded-full bg-pm-coral px-6 py-3.5 font-label text-sm font-semibold text-pm-indigo transition-opacity hover:opacity-90">
+              Renew your membership
+            </a>
+          ) : undefined
+        }
+      />
     );
   }
   if (payload.status === 'not_member') {
