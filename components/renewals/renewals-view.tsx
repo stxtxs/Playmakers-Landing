@@ -105,6 +105,7 @@ export function RenewalsView({
   const [health, setHealth] = useState<RenewalHealth | null>(null);
   const [region, setRegion] = useState('');
   const [group, setGroup] = useState('');
+  const [membership, setMembership] = useState<'' | 'founding' | 'regular'>('');
   const [due, setDue] = useState<DueWindow>('all');
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<PlaymakersMember | null>(null);
@@ -128,13 +129,14 @@ export function RenewalsView({
       if (health && m.health !== health) return false;
       if (region && m.region !== region) return false;
       if (group && !m.coreGroupIds.includes(group)) return false;
+      if (membership && !!m.founding !== (membership === 'founding')) return false;
       if (due !== 'all') {
         const d = daysUntil(m.renewalDate);
         if (d === null || d < 0 || d > Number(due)) return false;
       }
       return !needle || `${m.startup} ${m.founder ?? ''} ${m.email ?? ''}`.toLowerCase().includes(needle);
     });
-  }, [members, health, region, group, due, q]);
+  }, [members, health, region, group, membership, due, q]);
 
   const refresh = async () => {
     setRefreshing(true);
@@ -151,11 +153,12 @@ export function RenewalsView({
   };
 
   const ok = data.status === 'ok';
-  const filtersOn = !!(health || region || group || due !== 'all' || q);
+  const filtersOn = !!(health || region || group || membership || due !== 'all' || q);
   const clearFilters = () => {
     setHealth(null);
     setRegion('');
     setGroup('');
+    setMembership('');
     setDue('all');
     setQ('');
   };
@@ -292,6 +295,13 @@ export function RenewalsView({
                     ))}
                   </select>
                 )}
+                {members.some((m) => m.founding) && (
+                  <select className={field} value={membership} onChange={(e) => setMembership(e.target.value as '' | 'founding' | 'regular')} aria-label="Membership type">
+                    <option value="">All memberships</option>
+                    <option value="founding">Founding members</option>
+                    <option value="regular">Other members</option>
+                  </select>
+                )}
                 {data.coreGroups.length > 1 && (
                   <select className={field} value={group} onChange={(e) => setGroup(e.target.value)} aria-label="Core group">
                     <option value="">All core groups</option>
@@ -304,7 +314,7 @@ export function RenewalsView({
                 )}
               </div>
               {filtered.length ? (
-                <MembersTable members={filtered} groupName={groupName} onOpen={setOpen} memberHref={memberHref} resetKey={`${health}|${region}|${group}|${due}|${q}`} />
+                <MembersTable members={filtered} groupName={groupName} onOpen={setOpen} memberHref={memberHref} resetKey={`${health}|${region}|${group}|${membership}|${due}|${q}`} />
               ) : (
                 <p className="p-6 text-center text-sm text-pm-indigo/55">No members match these filters.</p>
               )}

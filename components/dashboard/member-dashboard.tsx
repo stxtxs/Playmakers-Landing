@@ -230,7 +230,7 @@ function Overview({ data, preview, onSignOut, email }: { data: Data; preview: bo
           )}
         </div>
         <div className="grid w-full gap-2.5 sm:grid-cols-3 lg:w-auto">
-          <Badge icon={<StarIcon />} title="Playmakers member" sub={member.memberSince ? `Since ${monthYear(member.memberSince)}` : 'Welcome'} />
+          <Badge icon={<StarIcon />} title={member.founding ? 'Founding member' : 'Playmakers member'} sub={member.memberSince ? `Since ${monthYear(member.memberSince)}` : 'Welcome'} />
           <Badge
             icon={season.icon === 'check' ? <CheckCircleIcon /> : <CalendarIcon />}
             title={season.title}

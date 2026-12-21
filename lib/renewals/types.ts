@@ -11,6 +11,8 @@ export interface RenewalPoints {
 }
 
 export interface PlaymakersMember {
+  /** Tagged "Founding Member" in Circle. Absent from older API responses. */
+  founding?: boolean;
   id: string;
   notionUrl: string | null;
   startup: string;
