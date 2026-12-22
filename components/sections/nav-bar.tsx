@@ -133,7 +133,10 @@ export function NavBar() {
             rel="noreferrer"
             // Padding widens the tap area without moving the text; the negative
             // margin gives the space back so the lockup stays tight.
-            className="-my-1.5 py-1.5 font-[family-name:var(--font-bebas-neue)] text-[15px] leading-none tracking-[0.12em] text-white/60 transition-colors duration-200 ease-out hover:text-[#ed1a5e] lg:text-[17px]"
+            // Desktop only: on a phone the lockup reads lopsided beside the
+            // menu button, so the bare wordmark stands alone (the footer still
+            // links SportsTechX).
+            className="-my-1.5 hidden py-1.5 font-[family-name:var(--font-bebas-neue)] text-[15px] leading-none tracking-[0.12em] text-white/60 transition-colors duration-200 ease-out hover:text-[#ed1a5e] lg:block lg:text-[17px]"
           >
             BY SPORTSTECHX ↗
           </a>
@@ -146,7 +149,7 @@ export function NavBar() {
         <div className="flex items-center gap-5">
           <nav
             aria-label="Primary"
-            className="hidden h-[50px] items-center gap-4 rounded-full border-[1.5px] border-white/100 bg-white/10 px-5 shadow-nav backdrop-blur-sm lg:flex xl:gap-9"
+            className="hidden h-[50px] items-center gap-4 rounded-full border-[1.5px] border-white/30 bg-white/10 px-5 shadow-nav backdrop-blur-sm lg:flex xl:gap-9"
           >
             {nav.links.map((l) => (
               <a

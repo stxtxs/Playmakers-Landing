@@ -320,8 +320,9 @@
 
 /* The header, in sportstechx.com's own measurements so the three sites' bars
  * line up exactly: its page width and gutter, and its nav type (New Frank
- * Medium, 13 / 14 / 16px at 1024 / 1280 / 1512, tracked 10%, nudged down
- * 1.8px so the caps sit optically centred in the 50px pills). */
+ * Medium, 13 / 14 / 16px at 1024 / 1280 / 1512, tracked 10%). New Frank's
+ * caps sit ~0.04em above the middle of a 1.5 line box, so that is the nudge
+ * that centres them in the 50px pills; the old 1.8px left them ~1.3px low. */
 @utility nav-shell {
   width: 100%;
   max-width: calc(min(90vw, 1600px) + 2 * clamp(20px, 4.06px + 3.964vw, 64px));
@@ -330,7 +331,7 @@
 }
 .nav-type {
   position: relative;
-  top: 1.8px;
+  top: 0.04em;
   font-family: "new-frank", var(--font-label);
   font-size: 13px;
   font-weight: 500;
