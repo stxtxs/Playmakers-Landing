@@ -455,10 +455,14 @@
     margin-inline: auto;
   }
 
+  /* The cards behind take their height from the front card (the rig is
+   * exactly its height) and step down an even 40 per slot, centred on it, so
+   * the stack reads as one evenly receding set rather than a tall front card
+   * with two short ones pinned to its top. */
   .deck-card {
     width: min(calc(1040 * var(--k)), calc(100% - 310 * var(--k)));
-    aspect-ratio: 1040 / calc(643 - var(--slot) * 30);
-    translate: calc(var(--slot) * 155 * var(--k)) calc(var(--slot) * 15 * var(--k));
+    height: calc(100% - var(--slot) * 40 * var(--k));
+    translate: calc(var(--slot) * 155 * var(--k)) calc(var(--slot) * 20 * var(--k));
     z-index: calc(3 - var(--slot));
     border-radius: calc(20 * var(--k));
   }
@@ -467,10 +471,9 @@
    * text: the same words rewrap to more lines as the card narrows, so a shape
    * that fits at 1440 clips at 1024 — which it already did before cards 2 and 3
    * were given their own copy. Its height follows the content instead, with the
-   * artboard's 643 as a floor so a short card still draws at the drawn size.
-   * The cards behind keep the ratio; they are shape only. */
+   * artboard's 643 as a floor so a short card still draws at the drawn size. */
   .deck-card[data-front] {
-    aspect-ratio: auto;
+    height: auto;
     min-height: calc(643 * var(--k));
   }
 
@@ -489,7 +492,7 @@
    * card's shadow deepens. Pointer devices only. */
   @media (hover: hover) {
     .deck-card:not([data-front]):hover {
-      translate: calc((var(--slot) * 155 + 16) * var(--k)) calc(var(--slot) * 15 * var(--k));
+      translate: calc((var(--slot) * 155 + 16) * var(--k)) calc(var(--slot) * 20 * var(--k));
     }
     .deck-card:hover {
       box-shadow: 0 0 28px rgb(0 0 0 / 0.5);

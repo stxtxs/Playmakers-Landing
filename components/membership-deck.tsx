@@ -74,8 +74,9 @@ export function MembershipDeck({ cards }: { cards: Offer[] }) {
               className={cn(
                 'deck-card noise relative isolate overflow-hidden rounded-[calc(20*var(--k))] shadow-card inset-shadow-glow',
                 // The front card stays in flow so the rig takes its height;
-                // the others stack behind it.
-                isFront ? 'lg:relative' : 'lg:absolute lg:top-0 lg:left-0'
+                // the others stack behind it. Its copy is centred vertically, so
+                // a short card sat on the 643 floor keeps even air above and below.
+                isFront ? 'lg:relative lg:flex lg:flex-col lg:justify-center' : 'lg:absolute lg:top-0 lg:left-0'
               )}
             >
               {/* Opaque base first, then the colour over it. */}
@@ -120,7 +121,7 @@ export function MembershipDeck({ cards }: { cards: Offer[] }) {
                   to promote them, since the arrows and the click-to-front
                   button are lg-only. */}
               <div
-                className="p-[calc(32*var(--k))] lg:p-0"
+                className="p-7 sm:p-9 lg:p-0"
                 aria-hidden={stacked && !isFront}
                 inert={stacked && !isFront}
               >
@@ -128,10 +129,10 @@ export function MembershipDeck({ cards }: { cards: Offer[] }) {
                     supply the space under the last bullet; now that the front
                     card sizes to its copy, the padding has to be real or the
                     bullet sits on the card's bottom edge. */}
-                <div className="lg:w-[calc(544*var(--k))] lg:pt-[calc(66*var(--k))] lg:pr-[calc(40*var(--k))] lg:pb-[calc(66*var(--k))] lg:pl-[calc(76*var(--k))]">
+                <div className="lg:w-[calc(640*var(--k))] lg:pt-[calc(66*var(--k))] lg:pr-[calc(40*var(--k))] lg:pb-[calc(66*var(--k))] lg:pl-[calc(76*var(--k))]">
                   {/* Stacked, the tag strip is hidden and the card loses its
                       number with it. Put the badge back above the title. */}
-                  <span className="mb-[calc(24*var(--k))] grid size-[44px] place-items-center rounded-full border-2 border-white/70 font-label text-[18px] tracking-[0.1em] text-white lg:hidden">
+                  <span className="mb-6 grid size-9 place-items-center rounded-full border-[1.5px] border-white/70 font-label text-[15px] tracking-[0.1em] text-white lg:hidden">
                     {card.n}
                   </span>
 
@@ -144,9 +145,9 @@ export function MembershipDeck({ cards }: { cards: Offer[] }) {
                   {card.paras.map((para) => (
                     <p
                       key={para.leadIn}
-                      className="mt-[calc(31*var(--k))] font-sans text-body leading-[1.72] text-white"
+                      className="mt-[calc(31*var(--k))] font-sans text-body leading-[1.55] text-white/80"
                     >
-                      <strong className="font-semibold">{para.leadIn}</strong>
+                      <strong className="font-semibold text-white">{para.leadIn}</strong>
                       {para.body}
                     </p>
                   ))}
@@ -154,11 +155,14 @@ export function MembershipDeck({ cards }: { cards: Offer[] }) {
                   <ul className="mt-[calc(31*var(--k))] space-y-[calc(30*var(--k))]">
                     {card.bullets.map((b) => (
                       <li key={b} className="flex items-start gap-[calc(21*var(--k))]">
-                        {/* A white tick on a 34px pink disc, not a bare tick. */}
-                        <span className="grid size-[calc(34*var(--k))] shrink-0 place-items-center rounded-full bg-accent">
-                          <Art name="icon-bullet" />
+                        {/* A dark tick on a 34px pink disc. The exported tick is white, which
+                            all but vanished on the pink, so it is darkened
+                            here rather than redrawn; floored so it stays
+                            legible on a phone. */}
+                        <span className="grid size-[max(28px,calc(34*var(--k)))] shrink-0 place-items-center rounded-full bg-accent">
+                          <Art name="icon-bullet" min={20} className="opacity-75 brightness-0" />
                         </span>
-                        <span className="lg:max-w-[calc(484*var(--k))] font-label text-bullet leading-[1.27] text-white">
+                        <span className="self-center lg:max-w-[calc(560*var(--k))] font-label text-bullet leading-[1.27] text-white">
                           {b}
                         </span>
                       </li>
@@ -222,7 +226,7 @@ function DeckArrow({ side, onClick }: { side: 'left' | 'right'; onClick: () => v
       onClick={onClick}
       aria-label={side === 'left' ? 'Previous offer' : 'Next offer'}
       className={cn(
-        'absolute top-[calc(321*var(--k))] z-10 hidden -translate-y-1/2 p-[calc(12*var(--k))] lg:block',
+        'absolute top-1/2 z-10 hidden -translate-y-1/2 p-[calc(12*var(--k))] lg:block',
         'transition-[opacity,scale] duration-[80ms] ease-out',
         'hover:opacity-50 active:opacity-100 motion-safe:active:scale-[0.85]',
         // 40px of clear air between the chevron and the card on both sides.
