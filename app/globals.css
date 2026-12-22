@@ -266,7 +266,6 @@
   --text-eyebrow: var(--fs-eyebrow);
 
   /* Straight off the artboard's effects. */
-  --shadow-cta: 2px 8px 20px rgb(9 21 57 / 0.32);
   --shadow-nav: 0 0 39.4px rgb(0 0 0 / 0.08);
   --shadow-card: 0 0 16px rgb(0 0 0 / 0.39);
   --shadow-deck: 0 4px 39px rgb(0 0 0 / 0.24);

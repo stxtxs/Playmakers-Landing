@@ -29,7 +29,7 @@ export default function NotFound() {
           <div className="mt-[calc(46*var(--k))] flex flex-col items-center gap-[calc(16*var(--k))] sm:flex-row">
             <Link
               href="/"
-              className="grid h-[calc(54*var(--k))] min-h-[44px] min-w-[calc(280*var(--k))] place-items-center rounded-full bg-accent px-[calc(32*var(--k))] font-label text-cta font-medium tracking-[0.1em] text-accent-fg uppercase shadow-cta transition-transform motion-safe:hover:scale-[1.02]"
+              className="grid h-[calc(54*var(--k))] min-h-[44px] min-w-[calc(280*var(--k))] place-items-center rounded-full bg-accent px-[calc(32*var(--k))] font-label text-cta font-medium tracking-[0.1em] text-accent-fg uppercase transition-transform motion-safe:hover:scale-[1.02]"
             >
               Back to Playmakers
             </Link>

@@ -78,7 +78,7 @@ export function IntroHero() {
           href={APPLY_URL}
           target="_blank"
           rel="noreferrer"
-          className="mt-[max(28px,calc(46*var(--k)))] grid h-14 min-w-[max(260px,calc(304*var(--k)))] place-items-center rounded-full bg-accent px-9 font-label text-cta font-medium tracking-[0.1em] text-accent-fg shadow-cta transition-transform motion-safe:hover:scale-[1.02] lg:h-[max(48px,calc(54*var(--k)))] lg:px-[max(24px,calc(32*var(--k)))]"
+          className="mt-[max(28px,calc(46*var(--k)))] grid h-14 min-w-[max(260px,calc(304*var(--k)))] place-items-center rounded-full bg-accent px-9 font-label text-cta font-medium tracking-[0.1em] text-accent-fg transition-transform motion-safe:hover:scale-[1.02] lg:h-[max(48px,calc(54*var(--k)))] lg:px-[max(24px,calc(32*var(--k)))]"
         >
           {hero.cta}
         </a>
