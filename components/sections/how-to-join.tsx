@@ -4,7 +4,8 @@ import { APPLY_URL, howToJoin } from '@/lib/content';
 /**
  * How to join: three step cards on warm cream (Website Feedback Tracker,
  * "Playmakers LP - Various Updates"): one gradient card per step, the step
- * number in an outlined circle beside the title inside the card, and the first
+ * number in an outlined circle above the title inside the card (title below the
+ * number, as originally designed; beside it the cards read squat), and the first
  * card's criteria as three lines with a trailing "or". Below lg the cards stack.
  *
  * The card colour is the exported gradient artwork over a rounded base (design
@@ -26,16 +27,16 @@ export function HowToJoin() {
           {howToJoin.steps.map((step) => (
             <li key={step.n} className="flex flex-col">
               <article
-                className="step-card noise relative isolate flex flex-1 flex-col overflow-hidden rounded-[calc(20*var(--k))] p-[calc(25*var(--k))] inset-shadow-glow transition-[translate,box-shadow] duration-300 ease-out hover:shadow-[0_18px_40px_rgb(17_19_33/0.28)] motion-safe:hover:-translate-y-1.5"
+                className="step-card noise relative isolate flex flex-1 flex-col overflow-hidden rounded-[calc(20*var(--k))] p-7 inset-shadow-glow lg:p-[max(24px,calc(36*var(--k)))] transition-[translate,box-shadow] duration-300 ease-out hover:shadow-[0_18px_40px_rgb(17_19_33/0.28)] motion-safe:hover:-translate-y-1.5"
                 style={{ '--noise-alpha': 0.22 } as React.CSSProperties}
               >
                 {/* The card's colour is exported artwork, not a CSS gradient. */}
                 <Art name="card-gradient-step" fill className="absolute inset-0 -z-10" />
 
-                <h3 className="flex items-center gap-[calc(14*var(--k))] font-display text-step-title leading-[1.05] text-white uppercase">
+                <h3 className="flex flex-col items-start gap-4 font-display text-step-title leading-[1.05] text-white uppercase lg:gap-[max(14px,calc(20*var(--k)))]">
                   <span
                     aria-hidden
-                    className="grid size-[calc(35*var(--k))] min-h-8 min-w-8 shrink-0 place-items-center rounded-full border-[1.5px] border-white/80 font-label text-[max(15px,calc(19*var(--k)))] tracking-normal"
+                    className="grid size-7 shrink-0 place-items-center rounded-full border-[1.5px] border-white/80 font-label text-[13px] tracking-normal lg:size-[max(32px,calc(35*var(--k)))] lg:text-[max(15px,calc(19*var(--k)))]"
                   >
                     {step.n}
                   </span>
@@ -45,13 +46,14 @@ export function HowToJoin() {
                   </span>
                 </h3>
 
-                <p className="mt-[calc(22*var(--k))] font-sans text-body-sm leading-[1.56] text-white">{step.body}</p>
+                {/* Body sits a step back from the title. */}
+                <p className="mt-[max(12px,calc(18*var(--k)))] font-sans text-body-sm leading-[1.56] text-white/75">{step.body}</p>
 
                 {step.criteria && (
                   // One line per criterion, the "or" trailing it in a muted tone.
                   <ul aria-label="Meet any one of these" className="mt-[calc(14*var(--k))] flex flex-col gap-[calc(6*var(--k))]">
                     {step.criteria.map((c, k) => (
-                      <li key={c} className="flex items-start gap-[calc(10*var(--k))] font-sans text-body-sm leading-[1.56] text-white">
+                      <li key={c} className="flex items-start gap-[max(8px,calc(10*var(--k)))] font-sans text-body-sm leading-[1.56] text-white">
                         {/* Centred on the first line, so a wrapped criterion keeps its bullet at the top. */}
                         <span aria-hidden className="mt-[0.6em] size-1.5 shrink-0 rounded-full bg-white" />
                         <span>
@@ -72,7 +74,7 @@ export function HowToJoin() {
             href={APPLY_URL}
             target="_blank"
             rel="noreferrer"
-            className="grid h-[max(48px,calc(54*var(--k)))] min-w-[max(260px,calc(304*var(--k)))] place-items-center rounded-full bg-accent px-[max(24px,calc(32*var(--k)))] font-label text-cta font-medium tracking-[0.1em] text-accent-fg shadow-cta transition-transform motion-safe:hover:scale-[1.02]"
+            className="grid h-14 min-w-[max(260px,calc(304*var(--k)))] place-items-center rounded-full bg-accent px-9 font-label text-cta font-medium tracking-[0.1em] text-accent-fg transition-transform lg:h-[max(48px,calc(54*var(--k)))] lg:px-[max(24px,calc(32*var(--k)))] motion-safe:hover:scale-[1.02]"
           >
             {howToJoin.cta}
           </a>
