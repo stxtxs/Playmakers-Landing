@@ -117,7 +117,8 @@ function Person({
 }) {
   const [below, setBelow] = useState<React.ReactNode>(null);
   const isMember = c.type === 'member';
-  const when = c.date ? monthYear(c.date) : null;
+  // Only a real Completion date is shown; without one the backend's date is just when the row was created.
+  const when = c.date && !c.dateIsEstimate ? monthYear(c.date) : null;
 
   return (
     <li className="py-4">
