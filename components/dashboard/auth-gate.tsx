@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { EmailOtpType, Session, SupabaseClient } from '@supabase/supabase-js';
 import { getSupabase } from '@/lib/supabase/client';
+import { exchangeCircleToken } from '@/lib/member-dashboard/api';
 import { SignIn } from './sign-in';
 
 type AuthState = { kind: 'checking' } | { kind: 'signed_out' } | { kind: 'signed_in'; session: Session } | { kind: 'error'; message: string };
@@ -10,7 +11,8 @@ type AuthState = { kind: 'checking' } | { kind: 'signed_out' } | { kind: 'signed
 /**
  * Shows the sign-in screen until the member has a Supabase session, then renders
  * the dashboard. The session comes back from Google (the browser client exchanges
- * the code in the URL on load) or from the email link (verified below).
+ * the code in the URL on load), from the email link, or from Circle's
+ * "Dashboard" button (both verified below).
  */
 export function AuthGate({ children }: { children: (session: Session) => ReactNode }) {
   const [state, setState] = useState<AuthState>(() => {
@@ -26,12 +28,19 @@ export function AuthGate({ children }: { children: (session: Session) => ReactNo
   useEffect(() => {
     if (!configured) return;
     const supabase = getSupabase();
+    // Until a sign-in from the address (Circle or email link) has finished, a
+    // "no session yet" event must not flash the sign-in screen.
+    let completing = true;
     const apply = (session: Session | null) => setState(session ? { kind: 'signed_in', session } : { kind: 'signed_out' });
-    completeEmailLink(supabase)
+    completeFromAddress(supabase)
       .then(() => supabase.auth.getSession())
       .then(({ data }) => apply(data.session))
-      .catch((err: unknown) => setState({ kind: 'error', message: err instanceof Error ? err.message : 'Sign-in failed. Please try again.' }));
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => apply(session));
+      .catch((err: unknown) => setState({ kind: 'error', message: err instanceof Error ? err.message : 'Sign-in failed. Please try again.' }))
+      .finally(() => { completing = false; });
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (completing && !session) return;
+      apply(session);
+    });
     return () => sub.subscription.unsubscribe();
   }, [configured]);
 
@@ -50,6 +59,17 @@ export function AuthGate({ children }: { children: (session: Session) => ReactNo
   }
   if (state.kind === 'signed_out') return <SignIn />;
   return <>{children(state.session)}</>;
+}
+
+/**
+ * One sign-in from the address per page load. React may run the effect twice
+ * (development); both runs must wait for the same sign-in, or the second one
+ * sees the token already gone and briefly shows the sign-in screen.
+ */
+let fromAddress: Promise<void> | null = null;
+function completeFromAddress(supabase: SupabaseClient): Promise<void> {
+  fromAddress ??= completeCircleSignIn(supabase).then(() => completeEmailLink(supabase));
+  return fromAddress;
 }
 
 const EMAIL_LINK_TYPES: readonly EmailOtpType[] = ['magiclink', 'signup', 'email'];
@@ -71,4 +91,26 @@ async function completeEmailLink(supabase: SupabaseClient): Promise<void> {
 
   const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
   if (error) throw new Error('This sign-in link has expired or was already used. Please request a new one.');
+}
+
+/**
+ * Circle's "Dashboard" button sends members to /dashboard#circle=<token>, where
+ * the token is Circle's signed proof of who they are (it lives in the #fragment,
+ * so it never reaches any server log). The backend checks it and returns a
+ * one-time sign-in, completed here. Any failure just leaves the normal sign-in
+ * screen, so a member is never stuck.
+ */
+async function completeCircleSignIn(supabase: SupabaseClient): Promise<void> {
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  const token = params.get('circle');
+  if (!token) return;
+
+  params.delete('circle');
+  const rest = params.toString();
+  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${rest ? `#${rest}` : ''}`);
+
+  const res = await exchangeCircleToken(token);
+  if (!res.ok) return;
+  const { error } = await supabase.auth.verifyOtp({ token_hash: res.tokenHash, type: res.type });
+  if (error) console.warn('Circle sign-in could not be completed:', error.message);
 }

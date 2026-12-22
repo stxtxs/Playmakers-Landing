@@ -62,3 +62,27 @@ export async function sendIntroRequest(accessToken: string, request: IntroReques
   if (res.status === 429) throw new Error("You've sent a lot of requests in the last hour. Please try again later.");
   if (!res.ok) throw new Error(`We could not send your request (error ${res.status}). Please try again.`);
 }
+
+export type CircleSignIn =
+  | { ok: true; tokenHash: string; type: 'magiclink' }
+  | { ok: false; reason: 'invalid' | 'not_member' | 'unavailable' };
+
+/**
+ * POST /api/playmakers/circle-sso: swaps the member's Circle identity token
+ * (sent by the "Dashboard" button in Circle) for a one-time sign-in token.
+ * No login needed: the Circle token, checked on the backend, proves who they are.
+ */
+export async function exchangeCircleToken(token: string): Promise<CircleSignIn> {
+  if (!API_URL) return { ok: false, reason: 'unavailable' };
+  try {
+    const res = await fetch(new URL('/api/playmakers/circle-sso', API_URL), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }),
+    });
+    if (!res.ok) return { ok: false, reason: res.status === 400 ? 'invalid' : 'unavailable' };
+    return (await res.json()) as CircleSignIn;
+  } catch {
+    return { ok: false, reason: 'unavailable' };
+  }
+}
