@@ -45,9 +45,12 @@ export function Testimonials({ items = testimonials.items }: { items?: Story[] }
           // scrollLeft 0 otherwise hands the gesture to the browser's
           // back-navigation. The members rail gets this from the autoScroll
           // branch in Carousel; this one does not.
-          trackClassName="gap-[16px] overscroll-x-contain px-(--page-inset) scroll-px-(--page-inset) lg:gap-0 lg:px-0 lg:scroll-px-0"
-          // Hidden below lg, matching the sibling site. The peeking next quote
-          // (see the card width) is what replaces them as the swipe affordance.
+          // The gap is twice the inset so a neighbouring slide always sits
+          // fully off-screen; at 16px the next quote poked in at the edge and
+          // read as a broken layout.
+          trackClassName="gap-[calc(var(--page-inset)*2)] overscroll-x-contain px-(--page-inset) scroll-px-(--page-inset) lg:gap-0 lg:px-0 lg:scroll-px-0"
+          // Hidden below lg, matching the sibling site: there the rail swipes
+          // and auto-advances on its timer.
           arrowClassName="hidden text-black lg:grid"
           // Steps forward one card every 6s (not a continuous drift) and loops,
           // so it reads like the arrows firing on a timer; the arrows always
@@ -59,14 +62,14 @@ export function Testimonials({ items = testimonials.items }: { items?: Story[] }
           {items.map((t, i) => (
             <figure
               key={i}
-              // Deliberately narrower than the track's content box below lg, so
-              // ~40px of the next quote shows past the right edge. flex-col +
+              // One full slide per view below lg, its copy held to a narrower
+              // centred measure. flex-col +
               // justify-between pins the avatar/name to the bottom of the
               // (equal-height) card, so it holds ONE fixed position regardless of
               // quote length — a short quote just leaves a gap above it.
-              className="flex w-[calc(100%-44px)] shrink-0 snap-start flex-col justify-between text-center lg:w-1/2 lg:px-[calc(65*var(--k))]"
+              className="flex w-full shrink-0 snap-start flex-col justify-between px-3 text-center lg:w-1/2 lg:px-[calc(65*var(--k))]"
             >
-              <blockquote className="mx-auto lg:max-w-[calc(563*var(--k))] font-sans text-quote-sm leading-[1.42] text-black">
+              <blockquote className="mx-auto max-w-[32rem] lg:max-w-[calc(563*var(--k))] font-sans text-quote-sm leading-[1.42] text-black">
                 {t.quote}
               </blockquote>
 
