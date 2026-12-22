@@ -91,13 +91,13 @@ export function MemberDashboard({
               action={<TileButton onClick={() => scrollToSection('masterclasses')}>Watch recordings</TileButton>}
             />
             <Tile
-              title="In-person events"
+              title="In-person Events"
               value={inPerson.attended}
               fresh={newInPerson}
               note={inPerson.attended ? `${inPerson.membersMet} ${plural(inPerson.membersMet, 'member')} met in person` : 'Meet members at the next one'}
               action={
                 <TileButton onClick={() => scrollToSection('in-person')}>
-                  {nextInPerson ? `RSVP · ${dayMonth(nextInPerson.date)}` : 'See past events'}
+                  {nextInPerson ? 'RSVP for next events' : 'See past events'}
                 </TileButton>
               }
             />
